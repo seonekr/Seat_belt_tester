@@ -1,0 +1,582 @@
+{% extends "base.html" %}
+
+{% block title %}Frames - Sensor Data Analysis System{% endblock %}
+
+{% block head %}
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<style>
+    .hero-section{ text-align:center; margin-bottom:1.5rem }
+    .hero-title{ font-size:1.75rem; margin-bottom:.25rem }
+    .hero-subtitle{ opacity:.85 }
+    .card-like{ background:#fff; border-radius:.5rem; padding:1rem; box-shadow:0 4px 16px rgba(0,0,0,.06); margin-bottom:1rem }
+    .card-header{ display:flex; align-items:center; gap:.5rem; margin-bottom:.75rem; padding-bottom:.5rem; border-bottom:1px solid #eee }
+    .card-icon{ font-size:1.1rem; color:#667eea }
+    .card-title{ font-size:1.1rem; margin:0 }
+    .upload-area{ border:2px dashed #cbd5e0; border-radius:.5rem; padding:1.25rem; text-align:center; background:#f8fafc; transition:all .3s ease }
+    .upload-area:hover, .upload-area.dragover{ border-color:#667eea; background:#ebf8ff; transform:translateY(-2px) }
+    .upload-icon{ font-size:2rem; color:#667eea; margin-bottom:.5rem }
+    .upload-text{ font-size:1rem; color:#4a5568; margin-bottom:.5rem }
+    .upload-subtext{ color:#718096; margin-bottom:1rem }
+    .file-input{ display:none }
+    .btn{ padding:.75rem 1rem; border:none; border-radius:.375rem; font-size:.9rem; font-weight:600; cursor:pointer; transition:all .3s ease; display:inline-flex; align-items:center; gap:.5rem; margin:.25rem }
+    .btn:hover{ transform:translateY(-2px); box-shadow:0 4px 12px rgba(0,0,0,.15) }
+    .btn:disabled{ opacity:.6; cursor:not-allowed; transform:none }
+    .btn-primary{ background:linear-gradient(45deg,#667eea,#764ba2); color:#fff }
+    .btn-success{ background:linear-gradient(45deg,#10b981,#059669); color:#fff }
+    .btn-danger{ background:linear-gradient(45deg,#ef4444,#dc2626); color:#fff }
+    .btn-warning{ background:linear-gradient(45deg,#f59e0b,#d97706); color:#fff }
+    .btn-info{ background:linear-gradient(45deg,#06b6d4,#0891b2); color:#fff }
+    .progress-container{ margin:1rem 0; display:none }
+    .progress-bar{ width:100%; height:12px; background:#e2e8f0; border-radius:.375rem; overflow:hidden }
+    .progress-fill{ height:100%; background:linear-gradient(45deg,#10b981,#059669); width:0%; transition:width .3s ease }
+    .info-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:1rem; margin:1rem 0 }
+    .info-card{ background:#f8fafc; padding:1rem; border-radius:.5rem; text-align:center; border-left:3px solid #667eea }
+    .info-card h4{ color:#4a5568; margin-bottom:.25rem; font-size:.8rem; text-transform:uppercase }
+    .info-card p{ font-size:1.2rem; font-weight:bold; color:#2d3748 }
+    .gallery-container{ display:none }
+    .gallery-stats{ background:linear-gradient(45deg,#667eea,#764ba2); color:#fff; padding:1rem; border-radius:.5rem; margin-bottom:1rem; text-align:center }
+    .stats-number{ font-size:2rem; font-weight:bold; margin-bottom:.25rem }
+    .stats-label{ font-size:1rem; opacity:.9 }
+    .frame-controls{ background:#fff; border-radius:.5rem; padding:1rem; margin-bottom:1rem; box-shadow:0 2px 8px rgba(0,0,0,.1) }
+    .slider-container{ display:flex; align-items:center; gap:.75rem; margin-bottom:1rem }
+    .slider-container label{ font-weight:600; color:#4a5568; min-width:100px }
+    .frame-slider{ flex:1; height:6px; background:#e2e8f0; border-radius:.25rem; outline:none; -webkit-appearance:none; appearance:none }
+    .frame-slider::-webkit-slider-thumb{ -webkit-appearance:none; width:20px; height:20px; background:linear-gradient(45deg,#667eea,#764ba2); border-radius:50%; cursor:pointer }
+    .frame-number{ font-weight:bold; color:#667eea; min-width:70px; text-align:center }
+    .control-buttons{ display:flex; gap:.5rem; justify-content:center; flex-wrap:wrap }
+    .frame-viewer{ background:#fff; border-radius:.5rem; padding:1rem; margin-bottom:1rem; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.1) }
+    .current-frame{ max-width:100%; height:auto; border-radius:.5rem; margin-bottom:1rem }
+    .frame-info{ background:#f8fafc; padding:1rem; border-radius:.375rem; margin-top:.5rem }
+    .frame-title{ font-size:1.2rem; font-weight:bold; color:#2d3748; margin-bottom:.25rem }
+    .frame-details{ color:#4a5568; font-size:.9rem }
+    .thumbnails-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:.5rem; margin-top:1rem; max-height:300px; overflow-y:auto; padding:.5rem; background:#f8fafc; border-radius:.5rem }
+    .thumbnail{ position:relative; cursor:pointer; border-radius:.375rem; overflow:hidden; transition:all .3s ease; border:2px solid transparent; background:#fff }
+    .thumb-check{ position:absolute; top:6px; left:6px; width:18px; height:18px; z-index:2 }
+    .thumbnail:hover{ transform:scale(1.05); box-shadow:0 4px 12px rgba(0,0,0,.2) }
+    .thumbnail.active{ border-color:#667eea; box-shadow:0 0 12px rgba(102,126,234,.5) }
+    .thumbnail img{ width:100%; height:80px; object-fit:cover; display:block }
+    .thumbnail-label{ position:absolute; bottom:0; left:0; right:0; background:rgba(0,0,0,.8); color:#fff; padding:.25rem; font-size:.7rem; text-align:center }
+    .delete-btn{ position:absolute; top:3px; right:3px; background:rgba(239,68,68,.9); color:#fff; border:none; border-radius:50%; width:20px; height:20px; font-size:10px; cursor:pointer; display:none; align-items:center; justify-content:center }
+    .thumbnail:hover .delete-btn{ display:flex }
+    .delete-btn:hover{ background:rgba(239,68,68,1); transform:scale(1.1) }
+    .loading{ display:inline-block; width:16px; height:16px; border:2px solid rgba(255,255,255,.3); border-radius:50%; border-top-color:#fff; animation:spin 1s ease-in-out infinite }
+    @keyframes spin{ to{ transform:rotate(360deg) } }
+    .status-icon {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.85rem;
+        color: #fff;
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.16);
+        border: none;
+        margin-bottom: 0.5rem;
+    }
+    .status-icon-good {
+        background: linear-gradient(135deg, #22c55e, #16a34a);
+    }
+    .status-icon-bad {
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+    }
+    .status-icon-warning {
+        background: linear-gradient(135deg, #facc15, #f97316);
+        color: #1f2937;
+    }
+    .status-icon-info {
+        background: linear-gradient(135deg, #3b82f6, #2563eb);
+    }
+    @media (max-width:768px){ .info-grid{ grid-template-columns:repeat(auto-fit,minmax(120px,1fr)) } .control-buttons{ flex-direction:column } .btn{ width:100%; margin:.125rem 0 } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-3">
+    <div class="hero-section">
+        <h1 class="hero-title"><i class="fas fa-images"></i> Frame Analysis</h1>
+        <div class="hero-subtitle">Extract and manage frames from video</div>
+    </div>
+
+    <div class="card-like">
+        <div class="card-header"><i class="fas fa-video card-icon"></i><h2 class="card-title">Video Analysis</h2></div>
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+            <div class="upload-text">Select a video file or use the recorded file</div>
+            <div class="upload-subtext">Drag a file here or click to choose</div>
+            <input type="file" id="videoFile" class="file-input" accept="video/*">
+        </div>
+        <div class="progress-container" id="progressContainer">
+            <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        </div>
+        <div style="text-align: center; display:flex; flex-direction:column; gap:.5rem; align-items:center">
+            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; align-items: center;">
+                <button class="btn btn-info" id="analyzeCurrentBtn"><i class="fas fa-play"></i> Analyze Current File</button>
+                <button class="btn btn-warning" id="extractFramesBtn" title="Remove old frames and automatically extract new frames"><i class="fas fa-images"></i> Extract New Frames</button>
+            </div>
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 0.5rem;">
+                <div id="frameDirButtons" style="display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center;">
+                    <!-- ปุ่มโฟลเดอร์จะถูกสร้างที่นี่ -->
+                </div>
+            </div>
+        </div>
+        <div class="info-grid" id="videoInfo" style="display: none;"></div>
+    </div>
+
+    <div class="gallery-container" id="galleryContainer">
+
+        <div class="frame-controls" id="frameControls" style="display: none;">
+            <div class="slider-container">
+                <label>Select Frame:</label>
+                <input type="range" id="frameSlider" class="frame-slider" min="1" max="1" value="1">
+                <span class="frame-number" id="frameNumber">1 / 1</span>
+            </div>
+            <div class="control-buttons">
+                <button class="btn btn-primary" id="prevFrameBtn"><i class="fas fa-chevron-left"></i> Previous</button>
+                <button class="btn btn-primary" id="nextFrameBtn"><i class="fas fa-chevron-right"></i> Next</button>
+                <button class="btn btn-success" id="playFramesBtn"><i class="fas fa-play"></i> Play</button>
+                <button class="btn btn-warning" id="stopFramesBtn" disabled><i class="fas fa-stop"></i> Stop</button>
+                <button class="btn btn-danger" id="deleteCurrentFrameBtn" disabled title="Delete current frame"><i class="fas fa-trash"></i> Delete This Frame</button>
+            </div>
+        </div>
+
+        <div class="frame-viewer" id="frameViewer" style="display: none;">
+            <img id="currentFrame" class="current-frame" src="" alt="Current Frame">
+            <div class="frame-info">
+                <div class="frame-title" id="frameTitle">Frame 1</div>
+                <div class="frame-details" id="frameDetails">Loading...</div>
+            </div>
+        </div>
+        <div class="thumbnails-grid" id="thumbnailsGrid" style="display: none;"></div>
+        <div class="control-buttons" style="justify-content:flex-end; margin-top:.5rem">
+            <button class="btn btn-danger" id="deleteSelectedBtn" disabled><i class="fas fa-trash"></i> Delete Selected</button>
+        </div>
+    </div>
+
+</div>
+
+<!-- Status Modal -->
+<div class="modal fade" id="statusModal" tabindex="-1" aria-labelledby="statusModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="statusModalLabel">Status</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center">
+                <div class="mb-2" id="statusModalIcon"></div>
+                <div id="statusModalStatus" class="fw-bold mb-3">Status</div>
+                <div id="statusModalBodyContent"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let selectedVideoFile = null;
+let framesData = [];
+let currentFrameIndex = 0;
+let framePlayTimer = null;
+let isPlayingFrames = false;
+const videoFile = document.getElementById('videoFile');
+const extractFramesBtn = document.getElementById('extractFramesBtn');
+const analyzeCurrentBtn = document.getElementById('analyzeCurrentBtn');
+const videoInfo = document.getElementById('videoInfo');
+const uploadArea = document.getElementById('uploadArea');
+const progressContainer = document.getElementById('progressContainer');
+const progressFill = document.getElementById('progressFill');
+const galleryContainer = document.getElementById('galleryContainer');
+const framesCount = document.getElementById('framesCount');
+const frameControls = document.getElementById('frameControls');
+const frameSlider = document.getElementById('frameSlider');
+const frameNumber = document.getElementById('frameNumber');
+const prevFrameBtn = document.getElementById('prevFrameBtn');
+const nextFrameBtn = document.getElementById('nextFrameBtn');
+const playFramesBtn = document.getElementById('playFramesBtn');
+const stopFramesBtn = document.getElementById('stopFramesBtn');
+const deleteCurrentFrameBtn = document.getElementById('deleteCurrentFrameBtn');
+const frameViewer = document.getElementById('frameViewer');
+const currentFrame = document.getElementById('currentFrame');
+const frameTitle = document.getElementById('frameTitle');
+const frameDetails = document.getElementById('frameDetails');
+const thumbnailsGrid = document.getElementById('thumbnailsGrid');
+const deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
+
+// ===== ใหม่: ส่วนโฟลเดอร์ =====
+const frameDirButtons = document.getElementById('frameDirButtons');
+let selectedFrameDir = null; // เก็บโฟลเดอร์ที่เลือกไว้
+
+async function loadFrameDirs() {
+    try {
+        const res = await fetch('/camera/api/frames/dirs');
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Failed to load folder list');
+        frameDirButtons.innerHTML = '';
+        
+        if (data.dirs && data.dirs.length > 0) {
+            // สร้างปุ่มสำหรับแต่ละโฟลเดอร์
+            data.dirs.forEach(dir => {
+                // Extract ตัวเลขจากชื่อโฟลเดอร์ (เช่น frames_round_1 -> 1)
+                const match = dir.match(/frames_round_(\d+)/);
+                const roundNumber = match ? match[1] : dir; // ถ้าไม่ match ให้ใช้ชื่อเดิม
+                
+                // สร้าง container สำหรับปุ่มเลือกและปุ่มลบ
+                const btnContainer = document.createElement('div');
+                btnContainer.style.display = 'flex';
+                btnContainer.style.alignItems = 'center';
+                btnContainer.style.gap = '0.25rem';
+                
+                // ปุ่มเลือกโฟลเดอร์
+                const btn = document.createElement('button');
+                btn.className = 'btn btn-outline-secondary';
+                btn.textContent = `Round ${roundNumber}`;
+                btn.dataset.dir = dir;
+                btn.title = dir; // แสดงชื่อโฟลเดอร์เต็มเมื่อ hover
+                btn.addEventListener('click', () => {
+                    // ลบ active class จากปุ่มทั้งหมด
+                    frameDirButtons.querySelectorAll('button.btn-outline-secondary, button.btn-primary').forEach(b => {
+                        if (b.classList.contains('btn-delete-round')) return; // ข้ามปุ่มลบ
+                        b.classList.remove('btn-primary');
+                        b.classList.add('btn-outline-secondary');
+                    });
+                    // เพิ่ม active class ให้ปุ่มที่คลิก
+                    btn.classList.remove('btn-outline-secondary');
+                    btn.classList.add('btn-primary');
+                    // บันทึกโฟลเดอร์ที่เลือก
+                    selectedFrameDir = dir;
+                    console.log('Switched folder:', dir);
+                    loadFrames(false);
+                });
+                
+                // ปุ่มลบโฟลเดอร์
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'btn btn-danger btn-sm btn-delete-round';
+                deleteBtn.innerHTML = '<i class="fas fa-times"></i>';
+                deleteBtn.title = `Delete Round ${roundNumber}`;
+                deleteBtn.style.padding = '0.25rem 0.5rem';
+                deleteBtn.style.minWidth = 'auto';
+                deleteBtn.addEventListener('click', async (e) => {
+                    e.stopPropagation(); // ไม่ให้ trigger click event ของปุ่มเลือก
+                    if (!confirm(`Are you sure you want to delete Round ${roundNumber} (${dir}) and all related files?\n\nThis action cannot be undone.`)) {
+                        return;
+                    }
+                    
+                    deleteBtn.disabled = true;
+                    deleteBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                    
+                    try {
+                        const res = await fetch(`/camera/api/frames/delete_dir/${encodeURIComponent(dir)}`, {
+                            method: 'DELETE'
+                        });
+                        const result = await res.json();
+                        
+                        if (!result.success) {
+                            throw new Error(result.error || 'Deletion failed');
+                        }
+                        
+                        // ถ้าโฟลเดอร์ที่ถูกลบเป็นโฟลเดอร์ที่เลือกอยู่ ให้เคลียร์การเลือก
+                        if (selectedFrameDir === dir) {
+                            selectedFrameDir = null;
+                            framesData = [];
+                            currentFrameIndex = 0;
+                            frameControls.style.display = 'none';
+                            frameViewer.style.display = 'none';
+                            thumbnailsGrid.style.display = 'none';
+                        }
+                        
+                        // โหลดรายการโฟลเดอร์ใหม่
+                        await loadFrameDirs();
+                        
+                        alert(`✅ Round ${roundNumber} deleted successfully\n\nDeleted:\n${result.deleted_items.join('\n')}`);
+                    } catch (error) {
+                        console.error('Error:', error);
+                        alert(`❌ Could not delete folder: ${error.message}`);
+                        deleteBtn.disabled = false;
+                        deleteBtn.innerHTML = '<i class="fas fa-times"></i>';
+                    }
+                });
+                
+                btnContainer.appendChild(btn);
+                btnContainer.appendChild(deleteBtn);
+                frameDirButtons.appendChild(btnContainer);
+            });
+            // เลือกโฟลเดอร์สุดท้าย (ล่าสุด) เป็นค่าเริ่มต้น
+            const lastBtn = frameDirButtons.querySelector(`button[data-dir="${data.dirs[data.dirs.length - 1]}"]`);
+            if (lastBtn) {
+                lastBtn.click(); // เรียก click event เพื่อเลือกและโหลดเฟรม
+            } else {
+                selectedFrameDir = data.dirs[data.dirs.length - 1];
+            }
+            return true; // ส่งค่า true เพื่อบอกว่าโหลดสำเร็จและมีโฟลเดอร์
+        } else {
+            // ไม่มีโฟลเดอร์ - แสดงข้อความ
+            frameDirButtons.innerHTML = '<span style="color: #718096;">No frames_round_* folders found</span>';
+            selectedFrameDir = null;
+            return false; // ไม่มีโฟลเดอร์
+        }
+    } catch (e) { 
+        console.error('Failed to load folder list:', e.message);
+        frameDirButtons.innerHTML = '<span style="color: #ef4444;">Load failed</span>';
+        selectedFrameDir = null;
+        return false;
+    }
+}
+
+let selectedSet = new Set();
+let lastSelectedIndex = null;
+
+function setProgress(percentage) { progressFill.style.width = `${percentage}%`; }
+function showProgress() { progressContainer.style.display = 'block'; setProgress(0); }
+function hideProgress() { progressContainer.style.display = 'none'; setProgress(0); }
+
+async function analyzeVideo(useCurrentFile = false) {
+    try {
+        showProgress(); setProgress(30);
+        let formData = new FormData();
+        if (!useCurrentFile && selectedVideoFile) { formData.append('video', selectedVideoFile); }
+        const response = await fetch('/camera/api/video/analyze', { method: 'POST', body: useCurrentFile ? null : formData });
+        setProgress(70);
+        const data = await response.json();
+        if (data.success) { displayVideoInfo(data.video_info); extractFramesBtn.disabled = false; setProgress(100); setTimeout(hideProgress, 1000); }
+        else { throw new Error(data.error); }
+    } catch (error) { hideProgress(); console.error('Error:', error.message); }
+}
+function displayVideoInfo(info) {
+    videoInfo.innerHTML = `
+        <div class="info-card"><h4>Total Frames</h4><p>${info.total_frames.toLocaleString()}</p></div>
+        <div class="info-card"><h4>FPS</h4><p>${info.fps.toFixed(2)}</p></div>
+        <div class="info-card"><h4>Duration</h4><p>${Math.floor(info.duration / 60)}:${Math.floor(info.duration % 60).toString().padStart(2, '0')}</p></div>
+        <div class="info-card"><h4>Resolution</h4><p>${info.width} × ${info.height}</p></div>
+        <div class="info-card"><h4>File Size</h4><p>${info.file_size_mb.toFixed(2)} MB</p></div>
+    `;
+    videoInfo.style.display = 'grid';
+}
+async function extractFrames() {
+    try {
+        showProgress(); setProgress(10);
+        const clearResponse = await fetch('/camera/api/frames/clear', { method: 'POST', cache: 'no-store' });
+        const clearData = await clearResponse.json();
+        if (clearData.success) { framesData = []; currentFrameIndex = 0; if (framesCount) { framesCount.textContent = '0'; } frameControls.style.display = 'none'; frameViewer.style.display = 'none'; thumbnailsGrid.style.display = 'none'; deleteCurrentFrameBtn.disabled = true; if (framePlayTimer) { clearInterval(framePlayTimer); framePlayTimer = null; isPlayingFrames = false; playFramesBtn.disabled = false; stopFramesBtn.disabled = true; } }
+        setProgress(20);
+        const response = await fetch('/camera/api/video/extract_frames', { method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store', body: JSON.stringify({ video_path: 'seat_belt_test.mp4', quality: 100 }) });
+        setProgress(70);
+        const data = await response.json();
+        if (data.success) {
+            setProgress(100); setTimeout(hideProgress, 1000);
+            // โหลดรายการโฟลเดอร์ใหม่และเลือกโฟลเดอร์ที่เพิ่งสร้าง
+            await loadFrameDirs();
+            if (data.result && data.result.output_dir) { 
+                // คลิกปุ่มโฟลเดอร์ที่เพิ่งสร้าง (loadFrames จะถูกเรียกอัตโนมัติใน click event)
+                const newDirBtn = frameDirButtons.querySelector(`button[data-dir="${data.result.output_dir}"]`);
+                if (newDirBtn) {
+                    newDirBtn.click(); // จะโหลดเฟรมอัตโนมัติ
+                }
+            }
+            galleryContainer.style.display = 'block';
+        }
+        else {
+            setProgress(100); setTimeout(hideProgress, 1000);
+            // ถ้าไม่สำเร็จ (เช่น จำนวนเฟรมต่ำกว่า 60) ให้แสดง popup warning
+            const motionFramesText = data.motion_frames_count > 0 
+                ? `<p class="mb-2 text-center"><strong>Motion frames count: ${data.motion_frames_count} frames</strong></p>` 
+                : '';
+            showStatusModal({
+                title: 'Warning',
+                iconHtml: buildStatusIconHtml('warning'),
+                statusLabel: 'Missing Frames',
+                statusClass: 'text-warning',
+                bodyHtml: `${motionFramesText}<p class="mb-0 text-center">${data.error || 'Missing frames!! Please record again'}</p>`
+            });
+            // โหลดรายการโฟลเดอร์ใหม่ (เพื่อให้ UI ตรงกับสถานะจริง)
+            await loadFrameDirs();
+        }
+    } catch (error) { hideProgress(); console.error('Error:', error.message); }
+}
+async function loadFrames(showSuccessNotification = true) {
+    try {
+        const dir = selectedFrameDir;
+        if (!dir) {
+            console.warn('No folder selected');
+            return;
+        }
+        const response = await fetch(`/camera/api/frames/list?dir=${encodeURIComponent(dir)}&t=${Date.now()}` , { cache: 'no-store' });
+        const data = await response.json();
+        if (data.success) {
+            framesData = data.frames || [];
+            // เคลียร์ selection เก่า
+            selectedSet.clear();
+            
+            if (framesData.length === 0) { 
+                // ไม่มีเฟรม - ซ่อน UI
+                frameControls.style.display = 'none';
+                frameViewer.style.display = 'none';
+                thumbnailsGrid.style.display = 'none';
+                if (framesCount) framesCount.textContent = '0';
+                console.log(`No frames found in folder: ${dir}`);
+                return; 
+            }
+            
+            // แสดง UI และโหลดทุกเฟรม
+            galleryContainer.style.display = 'block'; // แสดง gallery container
+            if (framesCount) { framesCount.textContent = data.total_count.toLocaleString(); }
+            frameSlider.max = framesData.length; 
+            frameSlider.value = 1; 
+            currentFrameIndex = 0;
+            frameControls.style.display = 'block'; 
+            frameViewer.style.display = 'block';
+            thumbnailsGrid.style.display = 'grid'; // แสดง thumbnail grid
+            createThumbnailsGrid();
+            showFrame(0);
+            console.log(`✅ Loaded ${framesData.length} frames from folder: ${dir}`);
+        } else { 
+            throw new Error(data.error || 'Failed to load frames'); 
+        }
+    } catch (error) { 
+        console.error('Error:', error.message);
+        alert(`Could not load frames: ${error.message}`);
+    }
+}
+function createThumbnailsGrid() { thumbnailsGrid.innerHTML = ''; const step = 1; const cacheBust = Date.now(); for (let i = 0; i < framesData.length; i += step) { const frame = framesData[i]; const thumbnail = document.createElement('div'); thumbnail.className = 'thumbnail'; thumbnail.onclick = () => showFrame(i); const checked = selectedSet.has(frame.filename) ? 'checked' : ''; thumbnail.innerHTML = `<input type="checkbox" class="thumb-check" ${checked} onclick="event.stopPropagation(); toggleSelectIndex(${i}, '${frame.filename}', this.checked, event.shiftKey)"><img src="${frame.path}?t=${cacheBust}" alt="${frame.filename}" loading="lazy"><button class="delete-btn" onclick="event.stopPropagation(); deleteFrame(${i})" title="Delete this frame">×</button><div class="thumbnail-label">Frame ${i + 1}</div>`; thumbnailsGrid.appendChild(thumbnail); } thumbnailsGrid.style.display = 'grid'; updateDeleteSelectedState(); }
+function toggleSelectIndex(index, filename, checked, isShift) { if (isShift && lastSelectedIndex !== null && index !== lastSelectedIndex) { const start = Math.min(lastSelectedIndex, index); const end = Math.max(lastSelectedIndex, index); const checks = document.querySelectorAll('.thumb-check'); for (let i = start; i <= end && i < framesData.length; i++) { const f = framesData[i]; if (checked) { selectedSet.add(f.filename); } else { selectedSet.delete(f.filename); } if (checks[i]) { checks[i].checked = checked; } } } else { if (checked) { selectedSet.add(filename); } else { selectedSet.delete(filename); } } lastSelectedIndex = index; updateDeleteSelectedState(); }
+function updateDeleteSelectedState() { deleteSelectedBtn.disabled = selectedSet.size === 0; }
+async function deleteSelected() { 
+    if (selectedSet.size === 0) return; 
+    const currentDir = selectedFrameDir;
+    if (!currentDir) {
+        alert('Please select a folder first');
+        return;
+    }
+    if (!confirm(`Delete ${selectedSet.size} selected files from ${currentDir}?`)) return; 
+    try { 
+        const res = await fetch('/camera/api/frames/delete_bulk', { 
+            method: 'POST', 
+            headers: { 'Content-Type': 'application/json' }, 
+            body: JSON.stringify({ 
+                filenames: Array.from(selectedSet),
+                dir: currentDir  // ส่งข้อมูลโฟลเดอร์ที่เลือกไปด้วย
+            }) 
+        }); 
+        const data = await res.json(); 
+        if (!data.success) throw new Error(data.error || 'Deletion failed'); 
+        // โหลดเฟรมใหม่จากโฟลเดอร์เดิมเพื่อให้ข้อมูลตรงกับ server
+        await loadFrames(false);
+    } catch (e) { 
+        console.error('Error:', e.message);
+        alert(`Could not delete files: ${e.message}`);
+    } 
+}
+function showFrame(index) { if (index < 0 || index >= framesData.length) return; currentFrameIndex = index; const frame = framesData[index]; currentFrame.src = frame.path + `?t=${Date.now()}`; frameTitle.textContent = `Frame ${index + 1}`; frameDetails.textContent = `${frame.filename} (${(frame.size / 1024).toFixed(1)} KB)`; frameSlider.value = index + 1; frameNumber.textContent = `${index + 1} / ${framesData.length}`; deleteCurrentFrameBtn.disabled = false; document.querySelectorAll('.thumbnail').forEach(thumb => { thumb.classList.remove('active'); }); const thumbnails = document.querySelectorAll('.thumbnail'); if (thumbnails[index]) { thumbnails[index].classList.add('active'); } }
+async function deleteFrame(index) { 
+    try { 
+        if (index < 0 || index >= framesData.length) return; 
+        const frame = framesData[index]; 
+        const currentDir = selectedFrameDir;
+        if (!currentDir) {
+            alert('Please select a folder first');
+            return;
+        }
+        if (!confirm(`Are you sure you want to delete ${frame.filename} from ${currentDir}?`)) { 
+            return; 
+        } 
+        // ส่งข้อมูลโฟลเดอร์ที่เลือกไปด้วย
+        const response = await fetch(`/camera/api/frames/delete/${encodeURIComponent(frame.filename)}?dir=${encodeURIComponent(currentDir)}`, { 
+            method: 'DELETE' 
+        }); 
+        const data = await response.json(); 
+        if (data.success) { 
+            // โหลดเฟรมใหม่จากโฟลเดอร์เดิมเพื่อให้ข้อมูลตรงกับ server
+            await loadFrames(false);
+        } else { 
+            throw new Error(data.error); 
+        } 
+    } catch (error) { 
+        console.error('Error:', error.message);
+        alert(`Could not delete file: ${error.message}`);
+    } 
+}
+async function deleteCurrentFrame() { if (currentFrameIndex >= 0 && currentFrameIndex < framesData.length) { await deleteFrame(currentFrameIndex); } }
+function prevFrame() { if (currentFrameIndex > 0) { showFrame(currentFrameIndex - 1); } }
+function nextFrame() { if (currentFrameIndex < framesData.length - 1) { showFrame(currentFrameIndex + 1); } }
+function playFrames() { if (isPlayingFrames) return; isPlayingFrames = true; playFramesBtn.disabled = true; stopFramesBtn.disabled = false; framePlayTimer = setInterval(() => { if (currentFrameIndex < framesData.length - 1) { nextFrame(); } else { stopPlayFrames(); } }, 100); }
+function stopPlayFrames() { if (!isPlayingFrames) return; isPlayingFrames = false; playFramesBtn.disabled = false; stopFramesBtn.disabled = true; if (framePlayTimer) { clearInterval(framePlayTimer); framePlayTimer = null; } }
+function clearFramesDisplay() { framesData = []; currentFrameIndex = 0; if (framesCount) { framesCount.textContent = '0'; } frameControls.style.display = 'none'; frameViewer.style.display = 'none'; thumbnailsGrid.style.display = 'none'; deleteCurrentFrameBtn.disabled = true; if (framePlayTimer) { clearInterval(framePlayTimer); framePlayTimer = null; isPlayingFrames = false; playFramesBtn.disabled = false; stopFramesBtn.disabled = true; } }
+async function clearFramesGallery() { try { if (!confirm('Are you sure you want to delete all frames? This action cannot be undone.')) { return; } const response = await fetch('/camera/api/frames/clear', { method: 'POST' }); const data = await response.json(); if (data.success) { clearFramesDisplay(); } else { throw new Error(data.error); } } catch (error) { console.error('Error:', error.message); } }
+analyzeCurrentBtn.addEventListener('click', () => analyzeVideo(true));
+extractFramesBtn.addEventListener('click', extractFrames);
+prevFrameBtn.addEventListener('click', prevFrame);
+nextFrameBtn.addEventListener('click', nextFrame);
+playFramesBtn.addEventListener('click', playFrames);
+stopFramesBtn.addEventListener('click', stopPlayFrames);
+deleteCurrentFrameBtn.addEventListener('click', deleteCurrentFrame);
+deleteSelectedBtn.addEventListener('click', deleteSelected);
+frameSlider.addEventListener('input', (e) => { const index = parseInt(e.target.value) - 1; showFrame(index); });
+videoFile.addEventListener('change', (e) => { if (e.target.files.length > 0) { selectedVideoFile = e.target.files[0]; } });
+uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+uploadArea.addEventListener('dragleave', () => { uploadArea.classList.remove('dragover'); });
+uploadArea.addEventListener('drop', (e) => { e.preventDefault(); uploadArea.classList.remove('dragover'); if (e.dataTransfer.files.length > 0) { selectedVideoFile = e.dataTransfer.files[0]; } });
+document.addEventListener('keydown', (e) => { if (framesData.length === 0) return; switch(e.key) { case 'ArrowLeft': e.preventDefault(); prevFrame(); break; case 'ArrowRight': e.preventDefault(); nextFrame(); break; case ' ': e.preventDefault(); if (isPlayingFrames) { stopPlayFrames(); } else { playFrames(); } break; } });
+// โหลดโฟลเดอร์เมื่อเริ่มต้น แล้วโหลดเฟรมจากโฟลเดอร์ที่เลือก
+(async function initFrames() {
+    const hasDirs = await loadFrameDirs();
+    if (hasDirs && selectedFrameDir) {
+        await loadFrames(false);
+    }
+})();
+
+function buildStatusIconHtml(variant) {
+    const variants = {
+        good: { className: 'status-icon-good', iconClass: 'fas fa-check' },
+        bad: { className: 'status-icon-bad', iconClass: 'fas fa-times' },
+        warning: { className: 'status-icon-warning', iconClass: 'fas fa-exclamation-triangle' },
+        error: { className: 'status-icon-bad', iconClass: 'fas fa-exclamation-triangle' },
+        info: { className: 'status-icon-info', iconClass: 'fas fa-info' }
+    };
+    const selected = variants[variant] || variants.info;
+    return `
+        <div class="status-icon ${selected.className}">
+            <i class="${selected.iconClass}"></i>
+        </div>
+    `;
+}
+
+function showStatusModal({ title, iconHtml, statusLabel, statusClass, bodyHtml }) {
+    try {
+        const titleEl = document.getElementById('statusModalLabel');
+        const iconEl = document.getElementById('statusModalIcon');
+        const statusTextEl = document.getElementById('statusModalStatus');
+        const bodyEl = document.getElementById('statusModalBodyContent');
+
+        if (titleEl) titleEl.textContent = title || 'Status';
+        if (iconEl) {
+            if (iconHtml) {
+                iconEl.innerHTML = iconHtml;
+            } else {
+                iconEl.innerHTML = '';
+            }
+        }
+        if (statusTextEl) {
+            statusTextEl.textContent = statusLabel || '';
+            statusTextEl.className = `fw-bold ${statusClass || ''}`;
+        }
+        if (bodyEl) bodyEl.innerHTML = bodyHtml || '';
+
+        if (!window.__statusModalInstance__) {
+            const modalEl = document.getElementById('statusModal');
+            if (!modalEl) return;
+            window.__statusModalInstance__ = new bootstrap.Modal(modalEl, { backdrop: 'static' });
+        }
+
+        window.__statusModalInstance__.show();
+    } catch (err) {
+        console.warn('showStatusModal error:', err);
+    }
+}
+</script>
+{% endblock %}
+
+

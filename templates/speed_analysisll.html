@@ -1,0 +1,770 @@
+{% extends "base.html" %}
+
+{% block title %}Red Object Speed Analysis{% endblock %}
+
+{% block head %}
+<style>
+.position-bad-label {
+    color: #dc2626;
+    font-weight: 700;
+    margin-left: 0.5rem;
+}
+.position-good-label {
+    color: #16a34a;
+    font-weight: 700;
+    margin-left: 0.5rem;
+}
+.position-bad-note {
+    color: #dc2626;
+    font-size: 0.85rem;
+    margin-top: 0.25rem;
+    font-weight: 600;
+}
+.position-baseline-note {
+    color: #4b5563;
+    font-size: 0.8rem;
+    margin-top: 0.35rem;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-3">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">
+                        <i class="fas fa-chart-line"></i>
+                        Red Object Speed Analysis
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <!-- ปุ่มสำหรับเริ่มการวิเคราะห์ -->
+                    <div class="text-center">
+                        <button class="btn btn-success btn-lg" id="analyzeBtn" onclick="startAnalysis()">
+                                <i class="fas fa-play"></i>
+                            Start Analysis (Continue)
+                            </button>
+                        <button class="btn btn-outline-danger btn-lg ms-2" id="resetBtn" onclick="resetPositionData()">
+                            <i class="fas fa-trash"></i>
+                            Reset Data
+                            </button>
+                    </div>
+
+                    <!-- กราฟเฟรม (Position) - แสดงทันทีถ้ามีข้อมูล -->
+                    <div class="row mt-4 d-none" id="positionChartSection">
+                        <div class="col-12">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h5 class="mb-0"><i class="fas fa-chart-line"></i> Frame Graph (Position)</h5>
+                                <div id="positionRoundsButtons" class="d-flex flex-wrap gap-2">
+                                    <!-- ปุ่มลบรอบจะแสดงที่นี่ -->
+                                </div>
+                            </div>
+                            <!-- Container สำหรับกราฟแยกกัน -->
+                            <div id="positionChartsContainer" class="row">
+                                <!-- กราฟแต่ละรอบจะถูกสร้างที่นี่ -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let analysisData = null;
+
+function setAnalyzeButtonLabel(hasHistory) {
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    if (!analyzeBtn) return;
+    analyzeBtn.innerHTML = hasHistory
+        ? '<i class="fas fa-play"></i> Start Analysis (Continue)'
+        : '<i class="fas fa-play"></i> Start Analysis';
+}
+
+async function updateAnalyzeButtonLabelFromData() {
+    try {
+        const res = await fetch('/api/position_graph/data?t=' + Date.now());
+        const data = await res.json();
+        const hasHistory = !!(data && data.success && (
+            (Array.isArray(data.series) && data.series.length > 0) ||
+            (Array.isArray(data.frames) && data.frames.length > 0)
+        ));
+        setAnalyzeButtonLabel(hasHistory);
+    } catch (e) {
+        setAnalyzeButtonLabel(false);
+    }
+}
+
+async function startAnalysis() {
+    const analyzeBtn = document.getElementById('analyzeBtn');
+        analyzeBtn.disabled = true;
+    analyzeBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analyzing...';
+    try {
+        const response = await fetch('/api/speed_analysis/analyze', { method: 'POST' });
+        const result = await response.json();
+        if (!result.success) {
+            console.error('Error:', result.error || 'Unknown reason');
+            return;
+        }
+        // ไม่ต้องเรียก create_with_ruler แล้ว เพราะ analyze_speed() จะสร้างให้อัตโนมัติ
+        
+        // แสดงกราฟเฟรมทันที
+        const positionChartSection = document.getElementById('positionChartSection');
+        if (positionChartSection) {
+            positionChartSection.classList.remove('d-none');
+        }
+        
+        // ตรวจสอบว่ามีการประมวลผลรอบใหม่หรือไม่
+        const hasNewRounds = result.processed_rounds && result.processed_rounds.length > 0;
+        
+        // รอให้ไฟล์ CSV ถูกบันทึกเสร็จ (รอพื้นฐานก่อน)
+        await new Promise(resolve => setTimeout(resolve, 800));
+        
+        // ถ้ามีรอบใหม่ที่ประมวลผล ให้ retry จนกว่าจะมีข้อมูล
+        // ถ้าไม่มีรอบใหม่ (มีแต่ skipped) แสดงว่ามีข้อมูลอยู่แล้ว ให้ render ทันที
+        if (hasNewRounds) {
+            // รอให้ไฟล์ CSV ถูกบันทึกเสร็จด้วยการ retry จนกว่าจะมีข้อมูล
+            let retryCount = 0;
+            const maxRetries = 20;
+            let chartRendered = false;
+            
+            while (retryCount < maxRetries && !chartRendered) {
+                const dataRes = await fetch('/api/position_graph/data?t=' + Date.now());
+                const data = await dataRes.json();
+                
+                if (data.success && data.series && data.series.length > 0) {
+                    // ตรวจสอบว่ามีรอบที่เพิ่งประมวลผลอยู่ในข้อมูลหรือไม่
+                    const hasProcessedRound = result.processed_rounds.some(roundNum => 
+                        data.series.some(s => s.round === roundNum)
+                    );
+                    if (hasProcessedRound) {
+                        await renderPositionChart();
+                        chartRendered = true;
+                        break;
+                    }
+                }
+                
+                retryCount++;
+                if (!chartRendered) {
+                    await new Promise(resolve => setTimeout(resolve, 150));
+                }
+            }
+            
+            if (!chartRendered) {
+                console.warn('Chart data not available after retries, attempting to render anyway...');
+                await renderPositionChart();
+            }
+        } else {
+            // ไม่มีรอบใหม่ ให้ render กราฟทันที
+            await renderPositionChart();
+        }
+        
+        await loadFullAnalysisData();
+        await loadAnnotatedFramesGrid();
+    } catch (error) {
+        console.error('Error:', error.message);
+    } finally {
+        analyzeBtn.disabled = false;
+        setAnalyzeButtonLabel(true);
+    }
+}
+
+// commitRound: removed (ระบบบันทึกลงไฟล์เดียวทันที)
+
+async function resetPositionData() {
+    const btn = document.getElementById('resetBtn');
+    if (!confirm('⚠️ Are you sure you want to reset all data?\n\nFrame data will be deleted and cannot be recovered.')) {
+        return;
+    }
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Resetting...';
+    try {
+        // รีเซ็ตข้อมูลเฟรม
+        const res = await fetch('/api/position_graph/reset', { method: 'POST' });
+        const result = await res.json();
+        if (!result.success) {
+            console.warn('Reset failed:', result.error);
+            alert('❌ Reset failed: ' + (result.error || 'Unknown reason'));
+            return;
+        }
+        alert('✅ All data reset successfully');
+        
+        // ล้างปุ่มลบรอบ
+        const positionRoundsButtons = document.getElementById('positionRoundsButtons');
+        if (positionRoundsButtons) {
+            positionRoundsButtons.innerHTML = '';
+        }
+        
+        await renderPositionChart();
+        setAnalyzeButtonLabel(false);
+    } catch (e) {
+        console.warn('resetPositionData error:', e);
+        alert('❌ Error: ' + e.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-trash"></i> Reset Data';
+    }
+}
+
+
+function displayRoundsList(series) {
+    const positionRoundsButtons = document.getElementById('positionRoundsButtons');
+    
+    if (!series || series.length === 0) {
+        if (positionRoundsButtons) {
+            positionRoundsButtons.innerHTML = '';
+        }
+        return;
+    }
+    
+    // จัดเรียงรอบตามหมายเลข
+    const sortedRounds = series.map(s => s.round).sort((a, b) => a - b);
+    
+    // สร้าง HTML สำหรับปุ่มลบแต่ละรอบ
+    if (positionRoundsButtons) {
+        positionRoundsButtons.innerHTML = sortedRounds.map(round => {
+            return `
+                <button class="btn btn-sm btn-outline-danger" onclick="deleteRound(${round})" title="Delete round ${round}">
+                    <i class="fas fa-trash"></i> Delete Round ${round}
+                </button>
+            `;
+        }).join('');
+    }
+}
+
+async function deleteRound(roundNumber) {
+    if (!confirm(`Are you sure you want to delete round ${roundNumber} from the frame (Position) chart?`)) {
+        return;
+    }
+    
+    try {
+        const res = await fetch(`/api/position_graph/delete_round/${roundNumber}`, { 
+            method: 'DELETE' 
+        });
+        const result = await res.json();
+        
+        if (!result.success) {
+            console.error('Failed to delete round:', result.error);
+            alert('Failed to delete round: ' + result.error);
+            return;
+        }
+        
+        console.log('Round deleted successfully:', result.message);
+        console.log('Deleted rows:', result.deleted_rows);
+        console.log('Remaining rounds:', result.remaining_rounds);
+        
+        // รีเฟรชกราฟและรายการรอบ
+        await renderPositionChart();
+        
+        alert(`Round ${roundNumber} deleted from the frame chart successfully (deleted ${result.deleted_rows} rows)`);
+    } catch (e) {
+        console.error('deleteRound error:', e);
+        alert('Error deleting round: ' + e.message);
+    }
+}
+
+async function renderPositionChart() {
+    try {
+        const res = await fetch('/api/position_graph/data?t=' + Date.now());
+        const data = await res.json();
+        const container = document.getElementById('positionChartsContainer');
+        
+        if (!container) return;
+        
+        // เคลียร์กราฟเก่าทั้งหมด
+        if (window.__positionCharts__) {
+            window.__positionCharts__.forEach(chart => {
+                if (chart) chart.destroy();
+            });
+        }
+        window.__positionCharts__ = [];
+        container.innerHTML = '';
+        
+        if (!data.success || !data.series || data.series.length === 0) {
+            // ถ้าไม่มีข้อมูล
+            const positionRoundsButtons = document.getElementById('positionRoundsButtons');
+            if (positionRoundsButtons) {
+                positionRoundsButtons.innerHTML = '';
+            }
+            return;
+        }
+        
+        const palette = ['#1f77b4','#ff7f0e','#2ca02c','#d62728','#9467bd','#8c564b','#e377c2','#7f7f7f','#bcbd22','#17becf'];
+        const combinedDatasets = [];
+        
+        // สร้างกราฟแยกกันสำหรับแต่ละ round
+        data.series.forEach((s, idx) => {
+            if (!s.frames || !s.distances || s.frames.length === 0) return;
+            
+            const isGood = s.is_within_baseline === true;
+            const statusLabel = isGood 
+                ? '<span class="position-good-label">Good</span>' 
+                : '<span class="position-bad-label">Bad</span>';
+            const baselineNote = '';
+            const badNote = isGood ? '' : '<div class="position-bad-note">Below standard</div>';
+
+            // สร้าง card สำหรับแต่ละกราฟ
+            const chartCard = document.createElement('div');
+            chartCard.className = 'col-md-6 mb-4';
+            chartCard.innerHTML = `
+                <div class="card">
+                    <div class="card-header bg-light">
+                        <h6 class="mb-0">
+                            <i class="fas fa-chart-line"></i> 
+                            Round ${s.round}${statusLabel}
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div style="position: relative; height: 300px;">
+                            <canvas id="positionChart_${s.round}"></canvas>
+                        </div>
+                        ${baselineNote}
+                        ${badNote}
+                    </div>
+                </div>
+            `;
+            container.appendChild(chartCard);
+            
+            // สร้างกราฟ
+            const canvas = document.getElementById(`positionChart_${s.round}`);
+            if (!canvas) return;
+            
+            const ctx = canvas.getContext('2d');
+            const color = palette[idx % palette.length];
+            
+            combinedDatasets.push({
+                label: `Round ${s.round}`,
+                data: s.frames.map((frame, i) => ({ x: frame, y: s.distances[i] })),
+                borderColor: color,
+                backgroundColor: color + '33',
+                fill: false,
+                tension: 0.3,
+                borderWidth: 2,
+                pointRadius: 2,
+                pointHoverRadius: 4
+            });
+
+            const chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: s.frames,
+                    datasets: [{
+                        label: `Distance from right (mm)`,
+                        data: s.distances,
+                        borderColor: color,
+                        backgroundColor: color + '33',
+                        fill: true,
+                        tension: 0.3,
+                        borderWidth: 2.5,
+                        pointRadius: 3,
+                        pointHoverRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { 
+                        legend: { display: true, position: 'top' },
+                        title: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        x: { 
+                            title: { display: true, text: 'Frame' } 
+                        },
+                        y: { 
+                            title: { display: true, text: 'Distance from right (mm)' }, 
+                            beginAtZero: true 
+                        }
+                    }
+                }
+            });
+            
+            window.__positionCharts__.push(chart);
+        });
+
+        if (combinedDatasets.length > 0) {
+            const combinedCard = document.createElement('div');
+            combinedCard.className = 'col-12 mb-4';
+            combinedCard.innerHTML = `
+                <div class="card">
+                    <div class="card-header bg-light">
+                        <h6 class="mb-0">
+                            <i class="fas fa-layer-group"></i>
+                            Combined Rounds (Distance Comparison)
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div style="position: relative; height: 320px;">
+                            <canvas id="positionChart_combined"></canvas>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(combinedCard);
+
+            const combinedCanvas = document.getElementById('positionChart_combined');
+            if (combinedCanvas) {
+                const combinedCtx = combinedCanvas.getContext('2d');
+                const combinedChart = new Chart(combinedCtx, {
+                    type: 'line',
+                    data: {
+                        datasets: combinedDatasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: true, position: 'top' },
+                            tooltip: {
+                                mode: 'nearest',
+                                intersect: false,
+                                callbacks: {
+                                    label: ctx => `${ctx.dataset.label}: Frame ${ctx.parsed.x}, ${ctx.parsed.y.toFixed(2)} mm`
+                                }
+                            }
+                        },
+                        interaction: {
+                            mode: 'nearest',
+                            axis: 'x',
+                            intersect: false
+                        },
+                        scales: {
+                            x: {
+                                type: 'linear',
+                                title: {
+                                    display: true,
+                                    text: 'Frame #'
+                                }
+                            },
+                            y: {
+                                title: {
+                                    display: true,
+                                    text: 'Distance from right (mm)'
+                                }
+                            }
+                        }
+                    }
+                });
+                window.__positionCharts__.push(combinedChart);
+            }
+        }
+        
+        // แสดงปุ่มลบรอบ
+        displayRoundsList(data.series);
+    } catch (e) {
+        console.warn('renderPositionChart error:', e);
+    }
+}
+
+// แสดงกราฟจาก CSV ทันทีเมื่อโหลดหน้า (ถ้ามีข้อมูลอยู่แล้ว)
+document.addEventListener('DOMContentLoaded', async function() {
+    updateAnalyzeButtonLabelFromData();
+    
+    // ตรวจสอบว่ามีข้อมูลหรือไม่ และแสดงกราฟทันที
+    try {
+        // ตรวจสอบข้อมูลกราฟเฟรม
+        const positionRes = await fetch('/api/position_graph/data?t=' + Date.now());
+        const positionData = await positionRes.json();
+        
+        if (positionData.success && (
+            (Array.isArray(positionData.series) && positionData.series.length > 0) ||
+            (Array.isArray(positionData.frames) && positionData.frames.length > 0)
+        )) {
+            // แสดงกราฟเฟรม
+            const positionChartSection = document.getElementById('positionChartSection');
+            if (positionChartSection) {
+                positionChartSection.classList.remove('d-none');
+            }
+            await renderPositionChart();
+        }
+    } catch (e) {
+        console.warn('Unable to load chart data:', e);
+    }
+});
+
+async function loadFullAnalysisData() {
+    try {
+        const response = await fetch('/api/speed_analysis/data?fresh=1');
+        const result = await response.json();
+        
+        if (result.success) {
+            analysisData = result.data;
+            
+            // แสดงข้อมูลเต็ม
+            if (analysisData.frame_data) {
+                displayDetectionStats(analysisData.frame_data);
+                displayTrendStats(analysisData.frame_data);
+                displayPositionsTable(analysisData.frame_data);
+            }
+            
+            // displayGraph removed
+        }
+    } catch (error) {
+        console.error('Error loading full analysis data:', error);
+    }
+}
+
+function displayAnalysisStats(data) {
+    // แสดงสถิติการวิเคราะห์
+    document.getElementById('totalFrames').textContent = data.total_frames;
+    document.getElementById('framesWithRed').textContent = data.frames_with_red_objects;
+    document.getElementById('framesWithSpeed').textContent = data.frames_with_speed;
+    document.getElementById('totalRedObjects').textContent = data.total_red_objects;
+    
+    // แสดงสถิติความเร็ว
+    if (data.statistics && data.statistics.speeds) {
+        const stats = data.statistics.speeds;
+        document.getElementById('avgSpeed').textContent = stats.mean.toFixed(2);
+        document.getElementById('maxSpeed').textContent = stats.max.toFixed(2);
+        document.getElementById('minSpeed').textContent = stats.min.toFixed(2);
+        document.getElementById('stdSpeed').textContent = stats.std.toFixed(2);
+    }
+    
+    // แสดงส่วนต่างๆ
+    document.getElementById('analysisStats').style.display = 'block';
+    document.getElementById('speedStats').style.display = 'block';
+}
+
+function displayDetectionStats(frameData) {
+    if (!frameData) return;
+    
+    let singleObjectFrames = 0;
+    let multipleObjectFrames = 0;
+    let noObjectFrames = 0;
+    
+    frameData.forEach(frame => {
+        const objectCount = frame.red_objects_count;
+        if (objectCount === 0) {
+            noObjectFrames++;
+        } else if (objectCount === 1) {
+            singleObjectFrames++;
+        } else {
+            multipleObjectFrames++;
+        }
+    });
+    
+    document.getElementById('singleObjectFrames').textContent = singleObjectFrames;
+    document.getElementById('multipleObjectFrames').textContent = multipleObjectFrames;
+    document.getElementById('noObjectFrames').textContent = noObjectFrames;
+    
+    document.getElementById('detectionStats').style.display = 'block';
+}
+
+function displayTrendStats(frameData) {
+    if (!frameData || frameData.length < 2) return;
+    
+    // คำนวณความเร็วเริ่มต้นและสุดท้าย
+    const initialSpeed = frameData[0].avg_speed;
+    const finalSpeed = frameData[frameData.length - 1].avg_speed;
+    
+    // คำนวณอัตราการเพิ่มขึ้นของความเร็ว
+    const speeds = frameData.map(f => f.avg_speed).filter(s => s > 0);
+    let speedIncrease = 0;
+    if (speeds.length > 1) {
+        // ใช้ linear regression เพื่อหาอัตราการเพิ่มขึ้น
+        const n = speeds.length;
+        const x = Array.from({length: n}, (_, i) => i);
+        const sumX = x.reduce((a, b) => a + b, 0);
+        const sumY = speeds.reduce((a, b) => a + b, 0);
+        const sumXY = x.reduce((sum, xi, i) => sum + xi * speeds[i], 0);
+        const sumXX = x.reduce((sum, xi) => sum + xi * xi, 0);
+        
+        speedIncrease = (n * sumXY - sumX * sumY) / (n * sumXX - sumX * sumX);
+    }
+    
+    // แสดงข้อมูลแนวโน้ม
+    document.getElementById('initialSpeed').textContent = initialSpeed.toFixed(2);
+    document.getElementById('finalSpeed').textContent = finalSpeed.toFixed(2);
+    document.getElementById('speedIncrease').textContent = speedIncrease.toFixed(4);
+    
+    // แสดงส่วนแนวโน้ม
+    document.getElementById('trendStats').style.display = 'block';
+    
+    // คำนวณทิศทางการเคลื่อนไหว
+    displayDirectionStats(frameData);
+}
+
+function displayDirectionStats(frameData) {
+    if (!frameData) return;
+    
+    // รวบรวมข้อมูล dx และ dy จากทุกเฟรม
+    let totalDx = 0;
+    let totalDy = 0;
+    let count = 0;
+    
+    frameData.forEach(frame => {
+        if (frame.speeds && frame.speeds.length > 0) {
+            frame.speeds.forEach(speed => {
+                totalDx += speed.dx;
+                totalDy += speed.dy;
+                count++;
+            });
+        }
+    });
+    
+    if (count === 0) return;
+    
+    // คำนวณค่าเฉลี่ย
+    const avgDx = totalDx / count;
+    const avgDy = totalDy / count;
+    
+    // แสดงข้อมูลทิศทาง
+    document.getElementById('avgDx').textContent = avgDx.toFixed(2);
+    document.getElementById('avgDy').textContent = avgDy.toFixed(2);
+    
+    // กำหนดทิศทางแนวนอน
+    let horizontalDir = '';
+    let horizontalIcon = '';
+    if (avgDx > 0) {
+        horizontalDir = 'Moving right →';
+        horizontalIcon = '<i class="fas fa-arrow-right"></i>';
+    } else if (avgDx < 0) {
+        horizontalDir = 'Moving left ←';
+        horizontalIcon = '<i class="fas fa-arrow-left"></i>';
+    } else {
+        horizontalDir = 'Stationary';
+        horizontalIcon = '<i class="fas fa-minus"></i>';
+    }
+    document.getElementById('horizontalDirection').innerHTML = '<strong>' + horizontalDir + '</strong>';
+    
+    // กำหนดทิศทางแนวตั้ง
+    let verticalDir = '';
+    if (avgDy > 0) {
+        verticalDir = 'Moving down ↓';
+    } else if (avgDy < 0) {
+        verticalDir = 'Moving up ↑';
+    } else {
+        verticalDir = 'Stationary';
+    }
+    document.getElementById('verticalDirection').innerHTML = '<strong>' + verticalDir + '</strong>';
+    
+    // กำหนดทิศทางหลัก
+    let mainDir = '';
+    let mainIcon = '';
+    if (Math.abs(avgDx) > Math.abs(avgDy)) {
+        if (avgDx > 0) {
+            mainDir = 'Horizontal (Right)';
+            mainIcon = '<i class="fas fa-arrow-right fa-2x"></i>';
+        } else {
+            mainDir = 'Horizontal (Left)';
+            mainIcon = '<i class="fas fa-arrow-left fa-2x"></i>';
+        }
+    } else {
+        if (avgDy > 0) {
+            mainDir = 'Vertical (Down)';
+            mainIcon = '<i class="fas fa-arrow-down fa-2x"></i>';
+        } else {
+            mainDir = 'Vertical (Up)';
+            mainIcon = '<i class="fas fa-arrow-up fa-2x"></i>';
+        }
+    }
+    document.getElementById('mainDirection').innerHTML = mainIcon;
+    document.getElementById('mainDirectionText').innerHTML = '<strong>' + mainDir + '</strong>';
+    
+    // แสดงส่วนทิศทาง
+    document.getElementById('directionStats').style.display = 'block';
+}
+
+// displayGraph: removed (ยกเลิกกราฟ PNG)
+
+function displayAnnotatedFrames(positions) {
+    const container = document.getElementById('annotatedFramesGrid');
+    container.innerHTML = '';
+
+    if (!analysisData || !analysisData.frame_data) {
+        document.getElementById('annotatedFramesSection').style.display = 'none';
+        return;
+    }
+
+    const frames = analysisData.frame_data;
+    const fragment = document.createDocumentFragment();
+
+    frames.forEach(f => {
+        const col = document.createElement('div');
+        col.className = 'col-md-4 mb-3';
+        col.innerHTML = `
+                <div class="card h-100">
+                    <div class="card-header py-2">
+                    <strong>Frame ${f.frame_number}</strong> - ${f.filename}
+                </div>
+                <div class="card-body text-center">
+                    <img src="/frames_with_ruler/${f.filename}?t=${Date.now()}" alt="${f.filename}" class="img-fluid" style="max-height: 260px; object-fit: contain;">
+                </div>
+            </div>
+        `;
+        fragment.appendChild(col);
+    });
+
+    container.appendChild(fragment);
+    document.getElementById('annotatedFramesSection').style.display = 'block';
+}
+
+async function loadAnnotatedFramesGrid() {
+    try {
+        const res = await fetch('/api/frames_with_ruler/list');
+        const data = await res.json();
+        const container = document.getElementById('annotatedFramesGrid');
+        container.innerHTML = '';
+        if (!data.success || !data.frames || data.frames.length === 0) {
+            document.getElementById('annotatedFramesSection').style.display = 'none';
+            return;
+        }
+        const fragment = document.createDocumentFragment();
+        data.frames.forEach((f, idx) => {
+            const col = document.createElement('div');
+            col.className = 'col-md-4 mb-3';
+            col.innerHTML = `
+                <div class=\"card h-100\">
+                    <div class=\"card-header py-2\">
+                        <strong>Image ${idx + 1}</strong> - ${f.filename}
+                    </div>
+                    <div class=\"card-body text-center\">
+                        <img src=\"${f.url}?t=${Date.now()}\" alt=\"${f.filename}\" class=\"img-fluid\" style=\"max-height: 260px; object-fit: contain;\">
+                    </div>
+                </div>
+            `;
+            fragment.appendChild(col);
+        });
+        container.appendChild(fragment);
+        document.getElementById('annotatedFramesSection').style.display = 'block';
+    } catch (e) {
+        console.warn('Unable to load frames_with_ruler:', e);
+    }
+}
+
+// removed per-frame speed table
+
+function displayPositionsTable(frameData) {
+    if (!frameData) return;
+    const tbody = document.getElementById('positionsTableBody');
+    tbody.innerHTML = '';
+
+    // แสดงเฉพาะเฟรมที่ตรวจจับได้จริง
+    frameData.filter(f => f.red_objects_count && f.red_objects_count > 0).forEach(f => {
+        const tr = document.createElement('tr');
+            const obj = f.red_objects[0];
+            const cx = obj.center[0];
+            const distanceFromRight = f.width - cx;
+            tr.innerHTML = `
+                <td>${distanceFromRight} px</td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    document.getElementById('positionsTableSection').style.display = 'block';
+}
+
+async function refreshData() { return; }
+
+// โหลดข้อมูลเมื่อหน้าเว็บโหลดเสร็จ
+document.addEventListener('DOMContentLoaded', function() {});
+</script>
+{% endblock %}

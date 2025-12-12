@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Frame Analysis - Inspect and View Frames</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; color: #333; overflow-x: hidden; }
+        .navbar { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); padding: 1rem 2rem; box-shadow: 0 4px 20px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 1000; }
+        .nav-container { max-width: 1400px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 1.8rem; font-weight: bold; color: #667eea; text-decoration: none; }
+        .nav-links { display: flex; gap: 2rem; list-style: none; }
+        .nav-links a { text-decoration: none; color: #333; font-weight: 500; padding: 0.5rem 1rem; border-radius: 25px; transition: all 0.3s ease; }
+        .nav-links a:hover, .nav-links a.active { background: #667eea; color: white; transform: translateY(-2px); }
+        .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+        .hero-section { text-align: center; margin-bottom: 3rem; color: white; }
+        .hero-title { font-size: 3rem; margin-bottom: 1rem; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); animation: fadeInUp 1s ease; }
+        .hero-subtitle { font-size: 1.3rem; opacity: 0.9; animation: fadeInUp 1s ease 0.2s both; }
+        .card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border-radius: 20px; padding: 2rem; box-shadow: 0 20px 40px rgba(0,0,0,0.1); margin-bottom: 2rem; animation: fadeInUp 0.8s ease; }
+        .card-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 2px solid #f0f0f0; }
+        .card-icon { font-size: 2rem; color: #667eea; }
+        .card-title { font-size: 1.8rem; color: #333; font-weight: 600; }
+        .upload-area { border: 3px dashed #cbd5e0; border-radius: 15px; padding: 3rem; text-align: center; margin-bottom: 2rem; transition: all 0.3s ease; background: linear-gradient(45deg, #f8fafc, #e2e8f0); }
+        .upload-area:hover, .upload-area.dragover { border-color: #667eea; background: linear-gradient(45deg, #ebf8ff, #dbeafe); transform: translateY(-2px); }
+        .upload-icon { font-size: 4rem; color: #667eea; margin-bottom: 1rem; }
+        .upload-text { font-size: 1.2rem; color: #4a5568; margin-bottom: 1rem; }
+        .upload-subtext { color: #718096; margin-bottom: 2rem; }
+        .file-input { display: none; }
+        .btn { padding: 1rem 1.5rem; border: none; border-radius: 12px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.3s ease; text-transform: uppercase; letter-spacing: 0.5px; position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; margin: 0.5rem; }
+        .btn::before { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent); transition: left 0.5s; }
+        .btn:hover::before { left: 100%; }
+        .btn:hover { transform: translateY(-3px); box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        .btn-primary { background: linear-gradient(45deg, #667eea, #764ba2); color: white; }
+        .btn-success { background: linear-gradient(45deg, #10b981, #059669); color: white; }
+        .btn-danger { background: linear-gradient(45deg, #ef4444, #dc2626); color: white; }
+        .btn-warning { background: linear-gradient(45deg, #f59e0b, #d97706); color: white; }
+        .btn-info { background: linear-gradient(45deg, #06b6d4, #0891b2); color: white; }
+        .progress-container { margin: 2rem 0; display: none; }
+        .progress-bar { width: 100%; height: 20px; background: #e2e8f0; border-radius: 10px; overflow: hidden; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); }
+        .progress-fill { height: 100%; background: linear-gradient(45deg, #10b981, #059669); width: 0%; transition: width 0.3s ease; position: relative; }
+        .progress-fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent); animation: progressShine 2s infinite; }
+        @keyframes progressShine { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+        .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin: 2rem 0; }
+        .info-card { background: linear-gradient(45deg, #f8fafc, #e2e8f0); padding: 1.5rem; border-radius: 15px; text-align: center; border-left: 4px solid #667eea; transition: all 0.3s ease; }
+        .info-card:hover { transform: translateY(-5px); box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .info-card h4 { color: #4a5568; margin-bottom: 0.5rem; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        .info-card p { font-size: 1.5rem; font-weight: bold; color: #2d3748; }
+        .gallery-container { display: none; }
+        .gallery-stats { background: linear-gradient(45deg, #667eea, #764ba2); color: white; padding: 1.5rem; border-radius: 15px; margin-bottom: 2rem; text-align: center; }
+        .stats-number { font-size: 2.5rem; font-weight: bold; margin-bottom: 0.5rem; }
+        .stats-label { font-size: 1.1rem; opacity: 0.9; }
+        .frame-controls { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border-radius: 15px; padding: 2rem; margin-bottom: 2rem; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .slider-container { display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem; }
+        .slider-container label { font-weight: 600; color: #4a5568; min-width: 120px; }
+        .frame-slider { flex: 1; height: 8px; background: #e2e8f0; border-radius: 4px; outline: none; -webkit-appearance: none; appearance: none; }
+        .frame-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; background: linear-gradient(45deg, #667eea, #764ba2); border-radius: 50%; cursor: pointer; box-shadow: 0 4px 8px rgba(0,0,0,0.2); }
+        .frame-number { font-weight: bold; color: #667eea; min-width: 80px; text-align: center; }
+        .control-buttons { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+        .frame-viewer { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border-radius: 20px; padding: 2rem; margin-bottom: 2rem; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.1); }
+        .current-frame { max-width: 100%; height: auto; border-radius: 15px; box-shadow: 0 15px 35px rgba(0,0,0,0.2); margin-bottom: 1.5rem; }
+        .frame-info { background: linear-gradient(45deg, #f8fafc, #e2e8f0); padding: 1.5rem; border-radius: 12px; margin-top: 1rem; }
+        .frame-title { font-size: 1.5rem; font-weight: bold; color: #2d3748; margin-bottom: 0.5rem; }
+        .frame-details { color: #4a5568; font-size: 1rem; }
+        .thumbnails-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1rem; margin-top: 2rem; max-height: 400px; overflow-y: auto; padding: 1rem; background: rgba(255, 255, 255, 0.5); border-radius: 15px; }
+        .thumbnail { position: relative; cursor: pointer; border-radius: 10px; overflow: hidden; transition: all 0.3s ease; border: 3px solid transparent; background: white; }
+        .thumbnail:hover { transform: scale(1.05); box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .thumbnail.active { border-color: #667eea; box-shadow: 0 0 20px rgba(102, 126, 234, 0.5); }
+        .thumbnail img { width: 100%; height: 100px; object-fit: cover; display: block; }
+        .thumbnail-label { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.8); color: white; padding: 0.5rem; font-size: 0.8rem; text-align: center; }
+        .delete-btn { position: absolute; top: 5px; right: 5px; background: rgba(239, 68, 68, 0.9); color: white; border: none; border-radius: 50%; width: 25px; height: 25px; font-size: 12px; cursor: pointer; display: none; align-items: center; justify-content: center; transition: all 0.3s ease; }
+        .thumbnail:hover .delete-btn { display: flex; }
+        .delete-btn:hover { background: rgba(239, 68, 68, 1); transform: scale(1.1); }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        .loading { display: inline-block; width: 20px; height: 20px; border: 3px solid rgba(255,255,255,.3); border-radius: 50%; border-top-color: #fff; animation: spin 1s ease-in-out infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .status-icon {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.85rem;
+            color: #fff;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.16);
+            border: none;
+            margin-bottom: 0.5rem;
+        }
+        .status-icon-good {
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+        }
+        .status-icon-bad {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+        }
+        .status-icon-warning {
+            background: linear-gradient(135deg, #facc15, #f97316);
+            color: #1f2937;
+        }
+        .status-icon-info {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+        }
+        @media (max-width: 768px) { .navbar { padding: 1rem; } .nav-links { gap: 1rem; } .hero-title { font-size: 2rem; } .hero-subtitle { font-size: 1.1rem; } .container { padding: 1rem; } .card { padding: 1.5rem; } .upload-area { padding: 2rem; } .upload-icon { font-size: 3rem; } .info-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .control-buttons { flex-direction: column; } .btn { width: 100%; margin: 0.25rem 0; } }
+    </style>
+    <style>
+        /* เน้นเมนูของเส้นทางใหม่ */
+        .nav-links a[href="/camera"], .nav-links a[href="/camera/frames"].active { background: #667eea; color: white; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="logo"><i class="fas fa-video"></i> CameraSystem</a>
+            <ul class="nav-links">
+                <li><a href="/camera"><i class="fas fa-camera"></i> Record Video</a></li>
+                <li><a href="/camera/frames" class="active"><i class="fas fa-images"></i> View Frames</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="hero-section">
+            <h1 class="hero-title"><i class="fas fa-images"></i> Frame Analysis</h1>
+            <p class="hero-subtitle">Extract and manage frames from video with a full toolset</p>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-video card-icon"></i>
+                <h2 class="card-title">Video Analysis</h2>
+            </div>
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+                <div class="upload-text">Select a video file or use the recorded file</div>
+                <div class="upload-subtext">Drag and drop a file here, or click to choose one</div>
+                <input type="file" id="videoFile" class="file-input" accept="video/*">
+                <button class="btn btn-primary" onclick="document.getElementById('videoFile').click()"><i class="fas fa-folder-open"></i> Choose Video File</button>
+                <button class="btn btn-info" id="analyzeCurrentBtn"><i class="fas fa-play"></i> Analyze Current File</button>
+            </div>
+            <div class="progress-container" id="progressContainer">
+                <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+            </div>
+            <div style="text-align: center;">
+                <button class="btn btn-success" id="analyzeBtn" disabled><i class="fas fa-chart-line"></i> Analyze</button>
+                <button class="btn btn-warning" id="extractFramesBtn" disabled title="Remove old frames and extract new frames automatically"><i class="fas fa-images"></i> Extract New Frames</button>
+                <button class="btn btn-danger" id="clearFramesBtn"><i class="fas fa-trash"></i> Remove Old Frames</button>
+            </div>
+            <div class="info-grid" id="videoInfo" style="display: none;"></div>
+        </div>
+
+        <div class="gallery-container" id="galleryContainer">
+            <div class="card">
+                <div class="card-header"><i class="fas fa-images card-icon"></i><h2 class="card-title">Frames Gallery</h2></div>
+                <div class="gallery-stats"><div class="stats-number" id="framesCount">0</div><div class="stats-label">Total Frames</div></div>
+                <div style="text-align: center; margin-bottom: 2rem;">
+                    <button class="btn btn-info" id="loadFramesBtn"><i class="fas fa-sync"></i> Load Frames</button>
+                    <button class="btn btn-success" id="refreshFramesBtn" disabled><i class="fas fa-redo"></i> Refresh</button>
+                    <button class="btn btn-danger" id="clearGalleryBtn" disabled><i class="fas fa-times"></i> Clear Gallery</button>
+                </div>
+            </div>
+
+            <div class="frame-controls" id="frameControls" style="display: none;">
+                <div class="slider-container">
+                    <label>Select Frame:</label>
+                    <input type="range" id="frameSlider" class="frame-slider" min="1" max="1" value="1">
+                    <span class="frame-number" id="frameNumber">1 / 1</span>
+                </div>
+                <div class="control-buttons">
+                    <button class="btn btn-primary" id="prevFrameBtn"><i class="fas fa-chevron-left"></i> Previous</button>
+                    <button class="btn btn-primary" id="nextFrameBtn"><i class="fas fa-chevron-right"></i> Next</button>
+                    <button class="btn btn-success" id="playFramesBtn"><i class="fas fa-play"></i> Play</button>
+                    <button class="btn btn-warning" id="stopFramesBtn" disabled><i class="fas fa-stop"></i> Stop</button>
+                    <button class="btn btn-danger" id="deleteCurrentFrameBtn" disabled title="Delete the current frame"><i class="fas fa-trash"></i> Delete This Frame</button>
+                </div>
+            </div>
+
+            <div class="frame-viewer" id="frameViewer" style="display: none;">
+                <img id="currentFrame" class="current-frame" src="" alt="Current Frame">
+                <div class="frame-info">
+                    <div class="frame-title" id="frameTitle">Frame 1</div>
+                    <div class="frame-details" id="frameDetails">Loading...</div>
+                </div>
+            </div>
+            <div class="thumbnails-grid" id="thumbnailsGrid" style="display: none;">            </div>
+        </div>
+    </div>
+
+    <!-- Status Modal -->
+    <div class="modal fade" id="statusModal" tabindex="-1" aria-labelledby="statusModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="statusModalLabel">Status</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <div class="mb-2" id="statusModalIcon"></div>
+                    <div id="statusModalStatus" class="fw-bold mb-3">Status</div>
+                    <div id="statusModalBodyContent"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let selectedVideoFile = null;
+        let framesData = [];
+        let currentFrameIndex = 0;
+        let framePlayTimer = null;
+        let isPlayingFrames = false;
+        const videoFile = document.getElementById('videoFile');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const extractFramesBtn = document.getElementById('extractFramesBtn');
+        const analyzeCurrentBtn = document.getElementById('analyzeCurrentBtn');
+        const clearFramesBtn = document.getElementById('clearFramesBtn');
+        const videoInfo = document.getElementById('videoInfo');
+        const uploadArea = document.getElementById('uploadArea');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressFill = document.getElementById('progressFill');
+        const galleryContainer = document.getElementById('galleryContainer');
+        const framesCount = document.getElementById('framesCount');
+        const loadFramesBtn = document.getElementById('loadFramesBtn');
+        const refreshFramesBtn = document.getElementById('refreshFramesBtn');
+        const clearGalleryBtn = document.getElementById('clearGalleryBtn');
+        const frameControls = document.getElementById('frameControls');
+        const frameSlider = document.getElementById('frameSlider');
+        const frameNumber = document.getElementById('frameNumber');
+        const prevFrameBtn = document.getElementById('prevFrameBtn');
+        const nextFrameBtn = document.getElementById('nextFrameBtn');
+        const playFramesBtn = document.getElementById('playFramesBtn');
+        const stopFramesBtn = document.getElementById('stopFramesBtn');
+        const deleteCurrentFrameBtn = document.getElementById('deleteCurrentFrameBtn');
+        const frameViewer = document.getElementById('frameViewer');
+        const currentFrame = document.getElementById('currentFrame');
+        const frameTitle = document.getElementById('frameTitle');
+        const frameDetails = document.getElementById('frameDetails');
+        const thumbnailsGrid = document.getElementById('thumbnailsGrid');
+
+        function setProgress(percentage) { progressFill.style.width = `${percentage}%`; }
+        function showProgress() { progressContainer.style.display = 'block'; setProgress(0); }
+        function hideProgress() { progressContainer.style.display = 'none'; setProgress(0); }
+
+        async function analyzeVideo(useCurrentFile = false) {
+            try {
+                showProgress(); setProgress(30);
+                let formData = new FormData();
+                if (!useCurrentFile && selectedVideoFile) { formData.append('video', selectedVideoFile); }
+                const response = await fetch('/camera/api/video/analyze', { method: 'POST', body: useCurrentFile ? null : formData });
+                setProgress(70);
+                const data = await response.json();
+                if (data.success) { displayVideoInfo(data.video_info); extractFramesBtn.disabled = false; setProgress(100); setTimeout(hideProgress, 1000); }
+                else { throw new Error(data.error); }
+            } catch (error) { hideProgress(); console.error('Error:', error.message); }
+        }
+        function displayVideoInfo(info) {
+            videoInfo.innerHTML = `
+                <div class="info-card"><h4>Total Frames</h4><p>${info.total_frames.toLocaleString()}</p></div>
+                <div class="info-card"><h4>FPS</h4><p>${info.fps.toFixed(2)}</p></div>
+                <div class="info-card"><h4>Duration</h4><p>${Math.floor(info.duration / 60)}:${Math.floor(info.duration % 60).toString().padStart(2, '0')}</p></div>
+                <div class="info-card"><h4>Resolution</h4><p>${info.width} × ${info.height}</p></div>
+                <div class="info-card"><h4>File Size</h4><p>${info.file_size_mb.toFixed(2)} MB</p></div>
+            `;
+            videoInfo.style.display = 'grid';
+        }
+        async function extractFrames() {
+            try {
+                showProgress(); setProgress(10);
+                const clearResponse = await fetch('/camera/api/frames/clear', { method: 'POST', cache: 'no-store' });
+                const clearData = await clearResponse.json();
+                if (clearData.success) { framesData = []; currentFrameIndex = 0; framesCount.textContent = '0'; frameControls.style.display = 'none'; frameViewer.style.display = 'none'; thumbnailsGrid.style.display = 'none'; refreshFramesBtn.disabled = true; clearGalleryBtn.disabled = true; deleteCurrentFrameBtn.disabled = true; if (framePlayTimer) { clearInterval(framePlayTimer); framePlayTimer = null; isPlayingFrames = false; playFramesBtn.disabled = false; stopFramesBtn.disabled = true; } }
+                setProgress(20);
+                const response = await fetch('/camera/api/video/extract_frames', { method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store', body: JSON.stringify({ video_path: 'seat_belt_test.mp4', quality: 100 }) });
+                setProgress(70);
+                const data = await response.json();
+                if (data.success) {
+                    setProgress(100); setTimeout(hideProgress, 1000);
+                    galleryContainer.style.display = 'block';
+                    setTimeout(() => { loadFrames(); }, 300);
+                }
+                else {
+                    setProgress(100); setTimeout(hideProgress, 1000);
+                    // ถ้าไม่สำเร็จ (เช่น จำนวนเฟรมต่ำกว่า 60) ให้แสดง popup warning
+                    const motionFramesText = data.motion_frames_count > 0 
+                        ? `<p class="mb-2 text-center"><strong>Motion frames count: ${data.motion_frames_count} frames</strong></p>` 
+                        : '';
+                    showStatusModal({
+                        title: 'Warning',
+                        iconHtml: buildStatusIconHtml('warning'),
+                        statusLabel: 'Missing Frames',
+                        statusClass: 'text-warning',
+                        bodyHtml: `${motionFramesText}<p class="mb-0 text-center">${data.error || 'Missing frames!! Please record again'}</p>`
+                    });
+                }
+            } catch (error) { hideProgress(); console.error('Error:', error.message); }
+        }
+        async function loadFrames() {
+            try {
+                const response = await fetch(`/camera/api/frames/list?t=${Date.now()}` , { cache: 'no-store' });
+                const data = await response.json();
+                if (data.success) {
+                    framesData = data.frames;
+                    if (framesData.length === 0) { return; }
+                    framesCount.textContent = data.total_count.toLocaleString();
+                    refreshFramesBtn.disabled = false; clearGalleryBtn.disabled = false;
+                    frameSlider.max = framesData.length; frameSlider.value = 1; currentFrameIndex = 0;
+                    frameControls.style.display = 'block'; frameViewer.style.display = 'block';
+                    createThumbnailsGrid();
+                    showFrame(0);
+                } else { throw new Error(data.error); }
+            } catch (error) { console.error('Error:', error.message); }
+        }
+        function createThumbnailsGrid() { thumbnailsGrid.innerHTML = ''; const step = Math.max(1, Math.floor(framesData.length / 50)); const cacheBust = Date.now(); for (let i = 0; i < framesData.length; i += step) { const frame = framesData[i]; const thumbnail = document.createElement('div'); thumbnail.className = 'thumbnail'; thumbnail.onclick = () => showFrame(i); thumbnail.innerHTML = `<img src="${frame.path}?t=${cacheBust}" alt="${frame.filename}" loading="lazy"><button class="delete-btn" onclick="event.stopPropagation(); deleteFrame(${i})" title="Delete this frame">×</button><div class="thumbnail-label">Frame ${i + 1}</div>`; thumbnailsGrid.appendChild(thumbnail); } thumbnailsGrid.style.display = 'grid'; }
+        function showFrame(index) { if (index < 0 || index >= framesData.length) return; currentFrameIndex = index; const frame = framesData[index]; currentFrame.src = frame.path + `?t=${Date.now()}`; frameTitle.textContent = `Frame ${index + 1}`; frameDetails.textContent = `${frame.filename} (${(frame.size / 1024).toFixed(1)} KB)`; frameSlider.value = index + 1; frameNumber.textContent = `${index + 1} / ${framesData.length}`; deleteCurrentFrameBtn.disabled = false; document.querySelectorAll('.thumbnail').forEach(thumb => { thumb.classList.remove('active'); }); const step = Math.max(1, Math.floor(framesData.length / 50)); const thumbnailIndex = Math.floor(index / step); const thumbnails = document.querySelectorAll('.thumbnail'); if (thumbnails[thumbnailIndex]) { thumbnails[thumbnailIndex].classList.add('active'); } }
+        async function deleteFrame(index) { try { if (index < 0 || index >= framesData.length) return; const frame = framesData[index]; if (!confirm(`Are you sure you want to delete ${frame.filename}?`)) { return; } const response = await fetch(`/camera/api/frames/delete/${frame.filename}`, { method: 'DELETE' }); const data = await response.json(); if (data.success) { framesData.splice(index, 1); if (framesData.length === 0) { clearFramesDisplay(); } else { if (currentFrameIndex >= framesData.length) { currentFrameIndex = framesData.length - 1; } frameSlider.max = framesData.length; framesCount.textContent = framesData.length.toLocaleString(); createThumbnailsGrid(); showFrame(currentFrameIndex); } } else { throw new Error(data.error); } } catch (error) { console.error('Error:', error.message); } }
+        async function deleteCurrentFrame() { if (currentFrameIndex >= 0 && currentFrameIndex < framesData.length) { await deleteFrame(currentFrameIndex); } }
+        function prevFrame() { if (currentFrameIndex > 0) { showFrame(currentFrameIndex - 1); } }
+        function nextFrame() { if (currentFrameIndex < framesData.length - 1) { showFrame(currentFrameIndex + 1); } }
+        function playFrames() { if (isPlayingFrames) return; isPlayingFrames = true; playFramesBtn.disabled = true; stopFramesBtn.disabled = false; framePlayTimer = setInterval(() => { if (currentFrameIndex < framesData.length - 1) { nextFrame(); } else { stopPlayFrames(); } }, 100); }
+        function stopPlayFrames() { if (!isPlayingFrames) return; isPlayingFrames = false; playFramesBtn.disabled = false; stopFramesBtn.disabled = true; if (framePlayTimer) { clearInterval(framePlayTimer); framePlayTimer = null; } }
+        function clearFramesDisplay() { framesData = []; currentFrameIndex = 0; framesCount.textContent = '0'; frameControls.style.display = 'none'; frameViewer.style.display = 'none'; thumbnailsGrid.style.display = 'none'; refreshFramesBtn.disabled = true; clearGalleryBtn.disabled = true; deleteCurrentFrameBtn.disabled = true; if (framePlayTimer) { clearInterval(framePlayTimer); framePlayTimer = null; isPlayingFrames = false; playFramesBtn.disabled = false; stopFramesBtn.disabled = true; } }
+        async function clearFramesGallery() { try { if (!confirm('Are you sure you want to delete all frames? This action cannot be undone.')) { return; } const response = await fetch('/camera/api/frames/clear', { method: 'POST' }); const data = await response.json(); if (data.success) { clearFramesDisplay(); } else { throw new Error(data.error); } } catch (error) { console.error('Error:', error.message); } }
+        analyzeBtn.addEventListener('click', () => analyzeVideo(false));
+        analyzeCurrentBtn.addEventListener('click', () => analyzeVideo(true));
+        extractFramesBtn.addEventListener('click', extractFrames);
+        clearFramesBtn.addEventListener('click', async () => { try { if (!confirm('Are you sure you want to delete all old frames?')) { return; } const response = await fetch('/camera/api/frames/clear', { method: 'POST' }); const data = await response.json(); if (data.success) { if (framesData.length > 0) { clearFramesDisplay(); } } else { throw new Error(data.error); } } catch (error) { console.error('Error:', error.message); } });
+        loadFramesBtn.addEventListener('click', loadFrames);
+        refreshFramesBtn.addEventListener('click', loadFrames);
+        clearGalleryBtn.addEventListener('click', clearFramesGallery);
+        prevFrameBtn.addEventListener('click', prevFrame);
+        nextFrameBtn.addEventListener('click', nextFrame);
+        playFramesBtn.addEventListener('click', playFrames);
+        stopFramesBtn.addEventListener('click', stopPlayFrames);
+        deleteCurrentFrameBtn.addEventListener('click', deleteCurrentFrame);
+        frameSlider.addEventListener('input', (e) => { const index = parseInt(e.target.value) - 1; showFrame(index); });
+        videoFile.addEventListener('change', (e) => { if (e.target.files.length > 0) { selectedVideoFile = e.target.files[0]; analyzeBtn.disabled = false; } });
+        uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+        uploadArea.addEventListener('dragleave', () => { uploadArea.classList.remove('dragover'); });
+        uploadArea.addEventListener('drop', (e) => { e.preventDefault(); uploadArea.classList.remove('dragover'); if (e.dataTransfer.files.length > 0) { selectedVideoFile = e.dataTransfer.files[0]; analyzeBtn.disabled = false; } });
+        document.addEventListener('keydown', (e) => { if (framesData.length === 0) return; switch(e.key) { case 'ArrowLeft': e.preventDefault(); prevFrame(); break; case 'ArrowRight': e.preventDefault(); nextFrame(); break; case ' ': e.preventDefault(); if (isPlayingFrames) { stopPlayFrames(); } else { playFrames(); } break; } }); 
+        loadFrames().then(() => { if (framesData.length > 0) { galleryContainer.style.display = 'block'; } }).catch(() => {}); 
+
+        function buildStatusIconHtml(variant) {
+            const variants = {
+                good: { className: 'status-icon-good', iconClass: 'fas fa-check' },
+                bad: { className: 'status-icon-bad', iconClass: 'fas fa-times' },
+                warning: { className: 'status-icon-warning', iconClass: 'fas fa-exclamation-triangle' },
+                error: { className: 'status-icon-bad', iconClass: 'fas fa-exclamation-triangle' },
+                info: { className: 'status-icon-info', iconClass: 'fas fa-info' }
+            };
+            const selected = variants[variant] || variants.info;
+            return `
+                <div class="status-icon ${selected.className}">
+                    <i class="${selected.iconClass}"></i>
+                </div>
+            `;
+        }
+
+        function showStatusModal({ title, iconHtml, statusLabel, statusClass, bodyHtml }) {
+            try {
+                const titleEl = document.getElementById('statusModalLabel');
+                const iconEl = document.getElementById('statusModalIcon');
+                const statusTextEl = document.getElementById('statusModalStatus');
+                const bodyEl = document.getElementById('statusModalBodyContent');
+
+                if (titleEl) titleEl.textContent = title || 'Status';
+                if (iconEl) {
+                    if (iconHtml) {
+                        iconEl.innerHTML = iconHtml;
+                    } else {
+                        iconEl.innerHTML = '';
+                    }
+                }
+                if (statusTextEl) {
+                    statusTextEl.textContent = statusLabel || '';
+                    statusTextEl.className = `fw-bold ${statusClass || ''}`;
+                }
+                if (bodyEl) bodyEl.innerHTML = bodyHtml || '';
+
+                if (!window.__statusModalInstance__) {
+                    const modalEl = document.getElementById('statusModal');
+                    if (!modalEl) return;
+                    window.__statusModalInstance__ = new bootstrap.Modal(modalEl, { backdrop: 'static' });
+                }
+
+                window.__statusModalInstance__.show();
+            } catch (err) {
+                console.warn('showStatusModal error:', err);
+            }
+        }
+    </script>
+</body>
+</html>
+
+

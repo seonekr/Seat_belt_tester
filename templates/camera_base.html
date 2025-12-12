@@ -1,0 +1,974 @@
+{% extends "base.html" %}
+
+{% block title %}Camera - Sensor Data Analysis System{% endblock %}
+
+{% block head %}
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<style>
+    /* Modern Camera Interface Styles */
+    body { 
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+        min-height: 100vh;
+        position: relative;
+        overflow-x: hidden;
+    }
+    
+    body::before {
+        content: '';
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: 
+            radial-gradient(circle at 20% 80%, rgba(120, 119, 198, 0.3) 0%, transparent 50%),
+            radial-gradient(circle at 80% 20%, rgba(255, 119, 198, 0.3) 0%, transparent 50%),
+            radial-gradient(circle at 40% 40%, rgba(120, 219, 255, 0.2) 0%, transparent 50%);
+        pointer-events: none;
+        z-index: -1;
+    }
+
+    .hero-section { 
+        text-align: center; 
+        margin-bottom: 2rem; 
+        color: white;
+        text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    }
+    
+    .hero-title { 
+        font-size: 2.5rem; 
+        margin-bottom: 0.5rem; 
+        font-weight: 700;
+        background: linear-gradient(45deg, #fff, #f0f9ff);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        animation: fadeInUp 1s ease;
+    }
+    
+    .hero-subtitle { 
+        opacity: 0.9; 
+        font-size: 1.2rem;
+        animation: fadeInUp 1s ease 0.2s both;
+    }
+    
+    .main-grid { 
+        display: grid; 
+        grid-template-columns: 2fr 1fr; 
+        gap: 1.5rem; 
+        margin-bottom: 1.5rem; 
+    }
+    
+    .card-like { 
+        background: rgba(255, 255, 255, 0.95); 
+        backdrop-filter: blur(20px);
+        border-radius: 20px; 
+        padding: 1.5rem; 
+        box-shadow: 
+            0 20px 40px rgba(0,0,0,0.1),
+            0 0 0 1px rgba(255,255,255,0.2);
+        border: 1px solid rgba(255,255,255,0.2);
+        transition: all 0.3s ease;
+        animation: slideInUp 0.8s ease;
+    }
+    
+    .card-like:hover {
+        transform: translateY(-5px);
+        box-shadow: 
+            0 30px 60px rgba(0,0,0,0.15),
+            0 0 0 1px rgba(255,255,255,0.3);
+    }
+    
+    .card-header { 
+        display: flex; 
+        align-items: center; 
+        gap: 0.75rem; 
+        margin-bottom: 1rem; 
+        padding-bottom: 0.75rem; 
+        border-bottom: 2px solid rgba(102, 126, 234, 0.1);
+        position: relative;
+    }
+    
+    .card-header::after {
+        content: '';
+        position: absolute;
+        bottom: -2px;
+        left: 0;
+        width: 50px;
+        height: 2px;
+        background: linear-gradient(45deg, #667eea, #764ba2);
+        border-radius: 1px;
+    }
+    
+    .card-icon { 
+        font-size: 1.5rem; 
+        color: #667eea;
+        background: linear-gradient(45deg, #667eea, #764ba2);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+    
+    .card-title { 
+        font-size: 1.3rem; 
+        margin: 0; 
+        font-weight: 600;
+        color: #2d3748;
+    }
+    
+    .video-container { 
+        position: relative; 
+        background: linear-gradient(45deg, #1a202c, #2d3748); 
+        border-radius: 15px; 
+        overflow: hidden; 
+        margin-bottom: 1rem;
+        box-shadow: 
+            inset 0 2px 10px rgba(0,0,0,0.3),
+            0 10px 30px rgba(0,0,0,0.2);
+        border: 2px solid rgba(255,255,255,0.1);
+    }
+    
+    #videoFeed { 
+        width: 100%; 
+        min-height: 400px; 
+        object-fit: cover; 
+        display: block;
+        transition: all 0.3s ease;
+    }
+    
+    
+    .button-grid { 
+        display: grid; 
+        grid-template-columns: 1fr; 
+        gap: 0.75rem;
+    }
+    
+    .btn {
+        position: relative;
+        overflow: hidden;
+        border-radius: 12px;
+        font-weight: 600;
+        transition: all 0.3s ease;
+        border: none;
+        cursor: pointer;
+        padding: 0.875rem 1.25rem;
+        font-size: 0.95rem;
+        text-transform: none;
+        letter-spacing: 0.3px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    
+    .btn::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+        transition: left 0.5s;
+    }
+    
+    .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    }
+    
+    .btn:hover::before {
+        left: 100%;
+    }
+    
+    .btn:active {
+        transform: translateY(0);
+    }
+    
+    .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+    }
+    
+    .btn-primary {
+        background: linear-gradient(45deg, #667eea, #764ba2);
+        color: white;
+    }
+    
+    .btn-success {
+        background: linear-gradient(45deg, #10b981, #059669);
+        color: white;
+    }
+    
+    .btn-danger {
+        background: linear-gradient(45deg, #ef4444, #dc2626);
+        color: white;
+    }
+    
+    .btn-warning {
+        background: linear-gradient(45deg, #f59e0b, #d97706);
+        color: white;
+    }
+    
+    .btn-info {
+        background: linear-gradient(45deg, #06b6d4, #0891b2);
+        color: white;
+    }
+    
+    .recording-status { 
+        background: linear-gradient(45deg, #ef4444, #dc2626); 
+        color: #fff; 
+        padding: 1rem; 
+        border-radius: 12px; 
+        margin-bottom: 1rem; 
+        text-align: center;
+        animation: recordingStatusPulse 2s infinite;
+        box-shadow: 0 8px 25px rgba(239, 68, 68, 0.3);
+    }
+    
+    @keyframes recordingStatusPulse {
+        0%, 100% {
+            box-shadow: 0 8px 25px rgba(239, 68, 68, 0.3);
+        }
+        50% {
+            box-shadow: 0 12px 35px rgba(239, 68, 68, 0.5);
+        }
+    }
+    
+    .recording-time { 
+        font-weight: 700; 
+        font-size: 1.5rem;
+        margin-bottom: 0.25rem;
+    }
+    
+    .log-area { 
+        background: linear-gradient(135deg, #1a202c, #2d3748); 
+        color: #e2e8f0; 
+        padding: 1rem; 
+        border-radius: 12px; 
+        font-family: 'JetBrains Mono', 'Courier New', monospace; 
+        height: 200px; 
+        overflow-y: auto; 
+        border: 2px solid rgba(255,255,255,0.1);
+        box-shadow: inset 0 2px 10px rgba(0,0,0,0.3);
+        font-size: 0.9rem;
+        line-height: 1.4;
+    }
+    
+    .log-area::-webkit-scrollbar {
+        width: 6px;
+    }
+    
+    .log-area::-webkit-scrollbar-track {
+        background: rgba(255,255,255,0.1);
+        border-radius: 3px;
+    }
+    
+    .log-area::-webkit-scrollbar-thumb {
+        background: rgba(102, 126, 234, 0.5);
+        border-radius: 3px;
+    }
+    
+    .log-area::-webkit-scrollbar-thumb:hover {
+        background: rgba(102, 126, 234, 0.7);
+    }
+    
+    .notification { 
+        position: fixed; 
+        top: 1.5rem; 
+        right: 1.5rem; 
+        padding: 1rem 1.5rem; 
+        border-radius: 12px; 
+        color: #fff; 
+        font-weight: 600; 
+        z-index: 1000; 
+        transform: translateX(400px); 
+        transition: transform 0.3s ease; 
+        box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255,255,255,0.2);
+    }
+    
+    .notification.show { 
+        transform: translateX(0); 
+    }
+    
+    .notification.success { 
+        background: linear-gradient(45deg, #10b981, #059669); 
+    }
+    
+    .notification.error { 
+        background: linear-gradient(45deg, #ef4444, #dc2626); 
+    }
+    
+    .notification.info { 
+        background: linear-gradient(45deg, #06b6d4, #0891b2); 
+    }
+    
+    .loading { 
+        display: inline-block; 
+        width: 18px; 
+        height: 18px; 
+        border: 3px solid rgba(255,255,255,0.3); 
+        border-radius: 50%; 
+        border-top-color: #fff; 
+        animation: spin 1s linear infinite; 
+    }
+    
+    @keyframes spin { 
+        to { 
+            transform: rotate(360deg); 
+        } 
+    }
+    
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    @keyframes slideInUp {
+        from {
+            opacity: 0;
+            transform: translateY(50px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .countdown-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.85);
+        display: none;
+        justify-content: center;
+        align-items: center;
+        z-index: 2000;
+        backdrop-filter: blur(10px);
+    }
+    
+    .countdown-overlay.show {
+        display: flex;
+    }
+    
+    .countdown-display {
+        font-size: 8rem;
+        font-weight: 700;
+        color: #fff;
+        text-shadow: 0 0 30px rgba(239, 68, 68, 0.8), 0 0 60px rgba(239, 68, 68, 0.5);
+        animation: countdownPulse 1s ease-out;
+    }
+    
+    @keyframes countdownPulse {
+        0% {
+            transform: scale(0.5);
+            opacity: 0;
+        }
+        50% {
+            transform: scale(1.1);
+            opacity: 1;
+        }
+        100% {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+    
+    .countdown-message {
+        position: absolute;
+        bottom: 30%;
+        font-size: 1.5rem;
+        color: rgba(255, 255, 255, 0.9);
+        text-align: center;
+    }
+    
+    @media (max-width: 768px) { 
+        .main-grid { 
+            grid-template-columns: 1fr; 
+            gap: 1rem;
+        } 
+        
+        #videoFeed { 
+            min-height: 280px; 
+        }
+        
+        .hero-title {
+            font-size: 2rem;
+        }
+        
+        .card-like {
+            padding: 1.25rem;
+        }
+        
+        .notification {
+            top: 1rem;
+            right: 1rem;
+            left: 1rem;
+            transform: translateY(-100px);
+        }
+        
+        .notification.show {
+            transform: translateY(0);
+        }
+        
+        .countdown-display {
+            font-size: 5rem;
+        }
+        
+        .countdown-message {
+            font-size: 1.2rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-3">
+    <div class="hero-section">
+        <h1 class="hero-title"><i class="fas fa-video"></i> Video Capture</h1>
+        <div class="hero-subtitle">Record 120fps video with ruler overlay</div>
+    </div>
+
+    <div class="main-grid">
+        <div class="card-like">
+        <div class="card-header"><i class="fas fa-camera card-icon"></i><h2 class="card-title">Camera</h2></div>
+            <div class="video-container">
+                <img id="videoFeed" src="" alt="Camera Feed" style="display:none;">
+            </div>
+            <div class="button-grid">
+                <button class="btn btn-primary" id="startCameraBtn"><i class="fas fa-power-off"></i> Start Camera</button>
+                <button class="btn btn-danger" id="stopCameraBtn" disabled><i class="fas fa-stop"></i> Stop Camera</button>
+            </div>
+        </div>
+
+        <div class="card-like">
+        <div class="card-header"><i class="fas fa-sliders-h card-icon"></i><h2 class="card-title">Controls</h2></div>
+            <div id="recordingStatus" style="display:none" class="recording-status">
+                <div class="recording-time" id="recordingTime">00:00</div>
+                <div>Recording video at 120fps</div>
+            </div>
+            <div class="button-grid">
+                <button class="btn btn-danger" id="recordingToggleBtn" disabled><i class="fas fa-record-vinyl"></i> Record Video</button>
+                <div style="text-align: center; margin-top: 0.5rem; font-size: 0.85rem; color: #6b7280;">
+                    <i class="fas fa-keyboard"></i> Press <kbd style="background: #f3f4f6; padding: 2px 6px; border-radius: 4px; font-family: monospace;">Space</kbd> to start recording
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card-like">
+        <div class="card-header"><i class="fas fa-terminal card-icon"></i><h2 class="card-title">Activity</h2></div>
+        <div class="log-area" id="logArea"><div>📋 System ready</div><div>💡 Press Start Camera to begin</div></div>
+    </div>
+
+    <div class="notification" id="notification"></div>
+    
+    <!-- Countdown Overlay -->
+    <div class="countdown-overlay" id="countdownOverlay">
+        <div>
+            <div class="countdown-display" id="countdownDisplay">3</div>
+            <div class="countdown-message">Recording will start in...</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let cameraActive = false;
+let recording = false;
+let recordingStartTime = null;
+let recordingTimer = null;
+let countdownActive = false; // ป้องกัน countdown ซ้อน
+const videoFeed = document.getElementById('videoFeed');
+const startCameraBtn = document.getElementById('startCameraBtn');
+const stopCameraBtn = document.getElementById('stopCameraBtn');
+const recordingToggleBtn = document.getElementById('recordingToggleBtn');
+const recordingStatus = document.getElementById('recordingStatus');
+const recordingTime = document.getElementById('recordingTime');
+const logArea = document.getElementById('logArea');
+const countdownOverlay = document.getElementById('countdownOverlay');
+const countdownDisplay = document.getElementById('countdownDisplay');
+
+function showNotification(message, type = 'info') {
+    const notification = document.getElementById('notification');
+    notification.textContent = message;
+    notification.className = `notification ${type}`;
+    notification.classList.add('show');
+    setTimeout(() => { notification.classList.remove('show'); }, 3000);
+}
+function addLog(message) {
+    const timestamp = new Date().toLocaleTimeString('en-US');
+    const logEntry = document.createElement('div');
+    logEntry.textContent = `[${timestamp}] ${message}`;
+    logArea.appendChild(logEntry);
+    logArea.scrollTop = logArea.scrollHeight;
+}
+function updateRecordingTime() {
+    if (recording && recordingStartTime) {
+        const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+        const minutes = Math.floor(elapsed / 60);
+        const seconds = elapsed % 60;
+        recordingTime.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    }
+}
+
+async function startCamera() {
+    try {
+        startCameraBtn.innerHTML = '<div class="loading"></div> Starting...';
+        startCameraBtn.disabled = true;
+        addLog('⚡ Starting camera...');
+        // ตรวจสอบสถานะและเปิดกล้องแบบเร็ว
+        const response = await fetch('/camera/api/camera/start');
+        const data = await response.json();
+        if (data.success) {
+            cameraActive = true;
+            // โหลดวิดีโอทันทีโดยไม่ delay
+            videoFeed.src = '/camera/video_feed?' + new Date().getTime();
+            videoFeed.style.display = 'block';
+            
+            // เพิ่ม preload สำหรับความเร็ว
+            videoFeed.onload = function() {
+            addLog('📹 Video feed ready');
+            };
+            startCameraBtn.innerHTML = '<i class="fas fa-power-off"></i> Start Camera';
+            stopCameraBtn.disabled = false;
+            recordingToggleBtn.disabled = false;
+            
+            // เริ่ม polling เพื่อตรวจสอบสถานะการบันทึก (สำหรับ limit switch)
+            startRecordingStatusPoll();
+            
+            addLog('✅ Camera started successfully');
+            // no popup for start camera
+        } else {
+            throw new Error(data.error || 'Unable to start camera');
+        }
+    } catch (error) {
+        startCameraBtn.innerHTML = '<i class="fas fa-power-off"></i> Start Camera';
+        startCameraBtn.disabled = false;
+        addLog(`❌ Error: ${error.message}`);
+        showNotification(`Error: ${error.message}`, 'error');
+    }
+}
+async function stopCamera() {
+    try {
+        stopCameraBtn.innerHTML = '<div class="loading"></div> Stopping...';
+        stopCameraBtn.disabled = true;
+        const response = await fetch('/camera/api/camera/stop');
+        const data = await response.json();
+        if (data.success) {
+            cameraActive = false;
+            recording = false;
+            videoFeed.src = '';
+            videoFeed.style.display = 'none';
+            startCameraBtn.disabled = false;
+            stopCameraBtn.innerHTML = '<i class="fas fa-stop"></i> Stop Camera';
+            stopCameraBtn.disabled = true;
+            // no ruler toggle control in this layout
+            recordingToggleBtn.disabled = true;
+            recordingStatus.style.display = 'none';
+            if (recordingTimer) { clearInterval(recordingTimer); recordingTimer = null; }
+            
+            // หยุด polling เมื่อปิดกล้อง
+            stopRecordingStatusPoll();
+            
+            addLog('⏹️ Camera stopped');
+            // no popup for stop camera
+        } else {
+            throw new Error(data.error || 'Unable to stop camera');
+        }
+    } catch (error) {
+        stopCameraBtn.innerHTML = '<i class="fas fa-stop"></i> Stop Camera';
+        addLog(`❌ Error: ${error.message}`);
+        showNotification(`Error: ${error.message}`, 'error');
+    }
+}
+async function toggleRecording() {
+    if (!recording) {
+        // เริ่มบันทึก - เรียกใช้ countdown ก่อน
+        startRecordingWithCountdown();
+    } else {
+        // หยุดบันทึก
+        try {
+            recordingToggleBtn.innerHTML = '<div class="loading"></div> Stopping...';
+            recordingToggleBtn.disabled = true;
+            
+            // เพิ่ม timeout เพื่อป้องกันการค้าง
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 วินาที
+            
+            const response = await fetch('/camera/api/camera/recording/stop', {
+                signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            const data = await response.json();
+            if (data.success) {
+                recording = false;
+                recordingStartTime = null;
+                recordingStatus.style.display = 'none';
+                if (recordingTimer) {
+                    clearInterval(recordingTimer);
+                    recordingTimer = null;
+                }
+                recordingToggleBtn.innerHTML = '<i class="fas fa-record-vinyl"></i> Record Video';
+                recordingToggleBtn.className = 'btn btn-danger';
+                recordingToggleBtn.disabled = false;
+                addLog('⏹️ Recording stopped');
+            } else {
+                throw new Error(data.error || 'Unable to stop recording');
+            }
+        } catch (error) {
+            // จัดการ error ต่างๆ
+            let errorMessage = 'Unable to stop recording';
+            
+            if (error.name === 'AbortError') {
+                errorMessage = 'Stop recording timeout - syncing state...';
+                addLog('⚠️ ' + errorMessage);
+            } else if (error.message && error.message.includes('Failed to fetch')) {
+                errorMessage = 'Cannot reach server - syncing state...';
+                addLog('⚠️ ' + errorMessage);
+            } else {
+                errorMessage = error.message || 'Unknown error occurred';
+                addLog(`❌ Error: ${errorMessage}`);
+            }
+            
+            // พยายาม sync state จาก server (ลองหลายครั้ง)
+            let syncSuccess = false;
+            for (let syncAttempt = 0; syncAttempt < 3; syncAttempt++) {
+                try {
+                    const statusController = new AbortController();
+                    const statusTimeoutId = setTimeout(() => statusController.abort(), 3000); // ลด timeout เป็น 3 วินาที
+                    
+                    const statusResponse = await fetch('/camera/api/camera/recording/status', {
+                        signal: statusController.signal,
+                        cache: 'no-cache'
+                    });
+                    clearTimeout(statusTimeoutId);
+                    
+                    if (statusResponse && statusResponse.ok) {
+                        const statusData = await statusResponse.json();
+                        if (statusData.success) {
+                            if (!statusData.is_recording) {
+                                // Server บอกว่าหยุดแล้ว
+                                recording = false;
+                                recordingStartTime = null;
+                                recordingStatus.style.display = 'none';
+                                if (recordingTimer) {
+                                    clearInterval(recordingTimer);
+                                    recordingTimer = null;
+                                }
+                                recordingToggleBtn.innerHTML = '<i class="fas fa-record-vinyl"></i> Record Video';
+                                recordingToggleBtn.className = 'btn btn-danger';
+                                recordingToggleBtn.disabled = false;
+                                addLog('✅ Sync successful - recording stopped');
+                                showNotification('✅ Recording stopped (synced)', 'success');
+                                syncSuccess = true;
+                                break;
+                            }
+                        }
+                    }
+                } catch (syncError) {
+                    if (syncAttempt < 2) {
+                        // ถ้ายังไม่ใช่ครั้งสุดท้าย ให้รอก่อน retry
+                        await new Promise(resolve => setTimeout(resolve, 500));
+                        continue;
+                    }
+                    addLog(`⚠️ Unable to sync state: ${syncError.message || 'Unknown reason'}`);
+                }
+            }
+            
+            if (syncSuccess) {
+                return;
+            }
+            
+            // ถ้า sync state ไม่สำเร็จ ให้แสดง error และ reset UI
+            showNotification(`⚠️ ${errorMessage}`, 'warning');
+            
+            // Reset UI state - ตั้งค่าตามสถานะที่ปลอดภัยที่สุด
+            // ถ้าไม่แน่ใจว่า server หยุดแล้วหรือไม่ ให้แสดงสถานะหยุดแล้วเพื่อไม่ให้ UI ค้าง
+            recordingToggleBtn.innerHTML = '<i class="fas fa-record-vinyl"></i> Record Video';
+            recordingToggleBtn.className = 'btn btn-danger';
+            recordingToggleBtn.disabled = false;
+            
+            // ลอง sync state อีกครั้งหลังจาก 2 วินาที
+            setTimeout(async () => {
+                try {
+                    const statusResponse = await fetch('/camera/api/camera/recording/status');
+                    if (statusResponse && statusResponse.ok) {
+                        const statusData = await statusResponse.json();
+                        if (statusData.success && !statusData.is_recording) {
+                            recording = false;
+                            recordingStartTime = null;
+                            recordingStatus.style.display = 'none';
+                            if (recordingTimer) {
+                                clearInterval(recordingTimer);
+                                recordingTimer = null;
+                            }
+                                addLog('✅ Sync successful - recording stopped');
+                        } else if (statusData.success && statusData.is_recording) {
+                            // ถ้ายังบันทึกอยู่ ให้แสดงสถานะที่ถูกต้อง
+                            recording = true;
+                            recordingToggleBtn.innerHTML = '<i class="fas fa-stop-circle"></i> Stop Recording';
+                            recordingToggleBtn.className = 'btn btn-info';
+                            addLog('⚠️ Recording still active - please attempt to stop again');
+                        }
+                    }
+                } catch (e) {
+                    // Ignore sync error
+                }
+            }, 2000);
+        }
+    }
+}
+startCameraBtn.addEventListener('click', startCamera);
+stopCameraBtn.addEventListener('click', stopCamera);
+recordingToggleBtn.addEventListener('click', toggleRecording);
+
+// ฟังก์ชันเริ่มบันทึกจริงๆ (เรียกหลัง countdown เสร็จ)
+async function startRecordingActual() {
+    try {
+        recordingToggleBtn.innerHTML = '<div class="loading"></div> Starting...';
+        recordingToggleBtn.disabled = true;
+        const response = await fetch('/camera/api/camera/recording/start');
+        const data = await response.json();
+        if (data.success) {
+            recording = true;
+            recordingStartTime = Date.now();
+            recordingStatus.style.display = 'block';
+            recordingTimer = setInterval(updateRecordingTime, 1000);
+            recordingToggleBtn.innerHTML = '<i class="fas fa-stop-circle"></i> Stop Recording';
+            recordingToggleBtn.className = 'btn btn-info';
+            recordingToggleBtn.disabled = false;
+            addLog('🔴 Recording started at 120fps');
+            // no popup for start recording
+        } else {
+            throw new Error('Unable to start recording');
+        }
+    } catch (error) {
+        addLog(`❌ Error: ${error.message}`);
+        showNotification(`Error: ${error.message}`, 'error');
+        recordingToggleBtn.innerHTML = '<i class="fas fa-record-vinyl"></i> Record Video';
+        recordingToggleBtn.className = 'btn btn-danger';
+        recordingToggleBtn.disabled = false;
+        countdownActive = false;
+    }
+}
+
+// เพิ่มฟังก์ชัน countdown สำหรับ Space bar และปุ่ม Record Video
+function startRecordingWithCountdown() {
+    // ตรวจสอบว่ากล้องเปิดอยู่และยังไม่ได้บันทึก
+    if (!cameraActive) {
+        showNotification('Please start camera first', 'warning');
+        return;
+    }
+    
+    if (recording) {
+        showNotification('Recording is already in progress', 'info');
+        return;
+    }
+    
+    if (countdownActive) {
+        return; // ป้องกัน countdown ซ้อน
+    }
+    
+    if (recordingToggleBtn.disabled) {
+        showNotification('Camera is not ready', 'warning');
+        return;
+    }
+    
+    countdownActive = true;
+    recordingToggleBtn.disabled = true;
+    
+    // แสดง countdown overlay
+    countdownOverlay.classList.add('show');
+    
+    let countdownValue = 2; // เริ่มจาก 2 วินาที
+    countdownDisplay.textContent = countdownValue;
+    
+    addLog('⏱️ Starting countdown...');
+    
+    const countdownInterval = setInterval(() => {
+        countdownValue--;
+        
+        if (countdownValue > 0) {
+            countdownDisplay.textContent = countdownValue;
+            // เพิ่ม animation pulse
+            countdownDisplay.style.animation = 'none';
+            setTimeout(() => {
+                countdownDisplay.style.animation = 'countdownPulse 1s ease-out';
+            }, 10);
+        } else {
+            clearInterval(countdownInterval);
+            countdownDisplay.textContent = 'GO!';
+            
+            // หลังจาก 0.5 วินาทีให้ซ่อน overlay และเริ่มบันทึก
+            setTimeout(() => {
+                countdownOverlay.classList.remove('show');
+                countdownActive = false;
+                
+                // เรียกฟังก์ชันเริ่มบันทึกจริงๆ
+                if (!recording) {
+                    startRecordingActual();
+                }
+            }, 500);
+        }
+    }, 1000);
+}
+
+// เพิ่ม event listener สำหรับ Space bar
+document.addEventListener('keydown', function(event) {
+    // ตรวจสอบว่าไม่ได้พิมพ์อยู่ใน input field
+    if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') {
+        return;
+    }
+    
+    // ถ้ากด Space bar และกล้องเปิดอยู่
+    if (event.code === 'Space' || event.key === ' ') {
+        event.preventDefault(); // ป้องกันการ scroll หน้าเว็บ
+        
+        // ถ้ากล้องเปิดอยู่และปุ่ม Record Video ใช้งานได้
+        if (cameraActive && !recordingToggleBtn.disabled && !recording && !countdownActive) {
+            startRecordingWithCountdown();
+        }
+    }
+});
+
+// ฟังก์ชันสำหรับตรวจสอบสถานะการบันทึกจาก server
+let recordingStatusPollInterval = null;
+
+async function checkRecordingStatus() {
+    try {
+        const response = await fetch('/camera/api/camera/recording/status');
+        if (!response.ok) return;
+        
+        const data = await response.json();
+        if (data.success) {
+            const serverIsRecording = data.is_recording;
+            
+            // ถ้า server บันทึกอยู่แต่ client ยังไม่รู้ (เช่น เริ่มจาก limit switch)
+            if (serverIsRecording && !recording) {
+                recording = true;
+                recordingStartTime = data.recording_start_time ? new Date(data.recording_start_time).getTime() : Date.now();
+                recordingStatus.style.display = 'block';
+                
+                // เริ่ม timer สำหรับแสดงเวลา
+                if (!recordingTimer) {
+                    recordingTimer = setInterval(updateRecordingTime, 1000);
+                }
+                
+                // อัปเดตปุ่ม
+                recordingToggleBtn.innerHTML = '<i class="fas fa-stop-circle"></i> Stop Recording';
+                recordingToggleBtn.className = 'btn btn-info';
+                recordingToggleBtn.disabled = false;
+                
+                addLog('🔴 Recording started (via limit switch)');
+            }
+            // ถ้า server หยุดบันทึกแล้วแต่ client ยังคิดว่าบันทึกอยู่
+            else if (!serverIsRecording && recording) {
+                recording = false;
+                recordingStartTime = null;
+                recordingStatus.style.display = 'none';
+                
+                if (recordingTimer) {
+                    clearInterval(recordingTimer);
+                    recordingTimer = null;
+                }
+                
+                // อัปเดตปุ่ม
+                recordingToggleBtn.innerHTML = '<i class="fas fa-record-vinyl"></i> Record Video';
+                recordingToggleBtn.className = 'btn btn-danger';
+                recordingToggleBtn.disabled = false;
+                
+                addLog('⏹️ Recording stopped');
+            }
+        }
+    } catch (error) {
+        // ไม่แสดง error เพื่อไม่ให้รบกวนผู้ใช้
+        console.log('Error checking recording status:', error);
+    }
+}
+
+// เริ่ม polling เพื่อตรวจสอบสถานะการบันทึกทุก 1.5 วินาที
+function startRecordingStatusPoll() {
+    // หยุด polling เก่า (ถ้ามี)
+    if (recordingStatusPollInterval) {
+        clearInterval(recordingStatusPollInterval);
+    }
+    
+    // เริ่ม polling ใหม่
+    recordingStatusPollInterval = setInterval(checkRecordingStatus, 1500);
+}
+
+// หยุด polling
+function stopRecordingStatusPoll() {
+    if (recordingStatusPollInterval) {
+        clearInterval(recordingStatusPollInterval);
+        recordingStatusPollInterval = null;
+    }
+}
+
+async function initializeApp() {
+    addLog('🚀 System ready');
+    
+    // ตรวจสอบสถานะกล้องเมื่อโหลดหน้าเว็บ
+    try {
+        const response = await fetch('/camera/api/camera/status');
+        const data = await response.json();
+        
+        if (data.success && data.status.camera_active) {
+            // กล้องเปิดอยู่แล้ว - อัปเดต UI
+            cameraActive = true;
+            videoFeed.src = '/camera/video_feed?' + new Date().getTime();
+            videoFeed.style.display = 'block';
+            
+            // เปิดใช้งานปุ่มต่างๆ
+            startCameraBtn.innerHTML = '<i class="fas fa-power-off"></i> Start Camera';
+            startCameraBtn.disabled = true; // ปิดปุ่มเปิดกล้อง
+            stopCameraBtn.disabled = false;
+            recordingToggleBtn.disabled = false;
+            
+            // ตรวจสอบสถานะการบันทึก
+            if (data.status.is_recording) {
+                recording = true;
+                recordingStartTime = Date.now(); // ประมาณการเวลา
+                recordingStatus.style.display = 'block';
+                recordingTimer = setInterval(updateRecordingTime, 1000);
+                recordingToggleBtn.innerHTML = '<i class="fas fa-stop-circle"></i> Stop Recording';
+                recordingToggleBtn.className = 'btn btn-info';
+                addLog('🔴 Camera is currently recording');
+            } else {
+                recordingToggleBtn.innerHTML = '<i class="fas fa-record-vinyl"></i> Record Video';
+                recordingToggleBtn.className = 'btn btn-danger';
+            }
+            
+            // เริ่ม polling เพื่อตรวจสอบสถานะการบันทึก (สำหรับ limit switch)
+            startRecordingStatusPoll();
+            
+            addLog('✅ Camera already running - connection established');
+        } else {
+            // กล้องปิดอยู่
+            addLog('💡 Press Start Camera to begin');
+        }
+    } catch (error) {
+        console.log('Unable to check camera status:', error);
+        addLog('💡 Press Start Camera to begin');
+    }
+}
+initializeApp();
+</script>
+{% endblock %}
+
+

@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Sensor Data Analysis System{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row">
+        <div class="col-12">
+            <div class="jumbotron bg-gradient text-white rounded p-5 mb-5">
+                <h1 class="display-4 text-center">Infrared Sensor Data Analysis System</h1>
+                <p class="lead text-center">Real-time visualization of speed data from infrared sensor tests</p>
+                <hr class="my-4">
+                <p class="text-center">Runs on Raspberry Pi and supports multiple test visualizations</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="row mb-5" id="statsCards">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h5 class="card-title">Total Test Rounds</h5>
+                            <h2 class="mb-0" id="totalRounds">-</h2>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-list-ol fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card bg-success text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h5 class="card-title">Average Speed</h5>
+                            <h2 class="mb-0" id="avgSpeed">-</h2>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-tachometer-alt fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card bg-warning text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h5 class="card-title">Average Time</h5>
+                            <h2 class="mb-0" id="avgTime">-</h2>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-clock fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card bg-info text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h5 class="card-title">Best Performance</h5>
+                            <h2 class="mb-0" id="bestRound">-</h2>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-trophy fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Charts -->
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h5><i class="fas fa-chart-line me-2"></i>Overall Speed Summary</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="quickOverviewChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h5><i class="fas fa-pie-chart me-2"></i>Round Distribution</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="quickPieChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation Cards -->
+    <div class="row mt-5">
+        <!-- Camera -->
+        <div class="col-md-4 mb-3">
+            <a href="{{ url_for('camera_index') }}" class="text-decoration-none">
+                <div class="card h-100 border-success">
+                    <div class="card-body text-center">
+                        <i class="fas fa-camera fa-3x text-success mb-3"></i>
+                        <h5 class="card-title">Camera</h5>
+                        <p class="card-text">Open the camera, record videos, and capture photos</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+        
+        <!-- Frames -->
+        <div class="col-md-4 mb-3">
+            <a href="{{ url_for('camera_frames') }}" class="text-decoration-none">
+                <div class="card h-100 border-info">
+                    <div class="card-body text-center">
+                        <i class="fas fa-images fa-3x text-info mb-3"></i>
+                        <h5 class="card-title">Frames</h5>
+                        <p class="card-text">Extract, view, and manage frames from videos</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Utilities: safe number parsing and dynamic color palette
+function toNumber(value, fallback = 0) {
+    const n = parseFloat(value);
+    return isNaN(n) ? fallback : n;
+}
+
+function getColorForIndex(index) {
+    const colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7', '#A8E6CF', '#FFB6B9', '#B2DFDB'];
+    return colors[index % colors.length];
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadDashboardData();
+});
+
+async function loadDashboardData() {
+    try {
+        const response = await fetch('/api/data');
+        const data = await response.json();
+        
+        // Update statistics cards
+        const rounds = Object.keys(data);
+        document.getElementById('totalRounds').textContent = rounds.length;
+        
+        // Calculate average speed (safe)
+        const totalSpeeds = rounds.map(r => toNumber(data[r]['Speed_S1-S5(cm/s)'], 0));
+        const validSpeeds = totalSpeeds.filter(v => v > 0);
+        const avgSpeed = validSpeeds.length ? (validSpeeds.reduce((a, b) => a + b, 0) / validSpeeds.length).toFixed(1) : '0.0';
+        document.getElementById('avgSpeed').textContent = avgSpeed + ' cm/s';
+        
+        // Calculate average time (safe)
+        const totalTimes = rounds.map(r => toNumber(data[r]['Total_Time(ms)'], 0));
+        const validTimes = totalTimes.filter(v => v > 0);
+        const avgTime = validTimes.length ? (validTimes.reduce((a, b) => a + b, 0) / validTimes.length).toFixed(0) : '0';
+        document.getElementById('avgTime').textContent = avgTime + ' ms';
+        
+        // Find best round by speed (safe)
+        const maxSpeed = Math.max(...totalSpeeds);
+        const bestRoundIndex = totalSpeeds.indexOf(maxSpeed);
+        document.getElementById('bestRound').textContent = bestRoundIndex >= 0 ? ('Round ' + rounds[bestRoundIndex]) : '-';
+        
+        // Create quick overview chart
+        createQuickOverviewChart(data, rounds);
+        createQuickPieChart(data, rounds);
+        
+    } catch (error) {
+        console.error('Error loading data:', error);
+    }
+}
+
+function createQuickOverviewChart(data, rounds) {
+    const ctx = document.getElementById('quickOverviewChart').getContext('2d');
+    const speeds = rounds.map(r => toNumber(data[r]['Speed_S1-S5(cm/s)'], 0));
+    
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: rounds.map(r => 'Round ' + r),
+            datasets: [{
+                label: 'Overall Speed (cm/s)',
+                data: speeds,
+                borderColor: '#007bff',
+                backgroundColor: 'rgba(0, 123, 255, 0.1)',
+                borderWidth: 3,
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: false
+                }
+            }
+        }
+    });
+}
+
+function createQuickPieChart(data, rounds) {
+    const ctx = document.getElementById('quickPieChart').getContext('2d');
+    const speeds = rounds.map(r => toNumber(data[r]['Speed_S1-S5(cm/s)'], 0));
+    
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: rounds.map(r => 'Round ' + r),
+            datasets: [{
+                data: speeds,
+                backgroundColor: rounds.map((_, i) => getColorForIndex(i)),
+                borderWidth: 2,
+                borderColor: '#fff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+}
+</script>
+{% endblock %}
